@@ -38,6 +38,8 @@
   .scene{margin:10px 0 16px;color:var(--muted)}
   .table{background:var(--felt);color:#ebf6ef;border-radius:6px;padding:12px;margin:14px 0 18px}
   .table p{font-size:13px;margin-bottom:8px}
+  .board-row+.board-row{margin-top:14px}
+  .melds{gap:12px}
   .tiles{display:flex;gap:5px;flex-wrap:wrap}
   .tile{width:34px;height:46px;flex:0 0 34px;border-radius:4px;border:1px solid #d6c8ad;border-bottom:4px solid #c4b48e;background:#fffdf4;color:#19463a;display:grid;align-content:center;justify-items:center;font-weight:800;line-height:1.03;padding:0}
   .tile small{font-size:12px;margin-top:2px}
@@ -56,6 +58,12 @@
   .result{margin:16px 0;padding:12px 14px;border-left:4px solid var(--felt);background:#edf4ee}
   .result.miss{background:#f9eeeb;border-color:var(--red)}
   .result p{margin-top:4px}
+  .comparison{width:100%;margin-top:12px;border-collapse:collapse;font-size:14px;table-layout:fixed}
+  .comparison caption{text-align:left;font-weight:700;margin-bottom:4px}
+  .comparison th,.comparison td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
+  .comparison th:first-child,.comparison th:last-child{width:17%;min-width:0}
+  .comparison .picked{font-weight:700;background:#fff4d9}
+  .comparison .best{color:#0f5440;font-weight:700}
   .actions{margin-top:14px}
   aside{border-top:3px solid var(--felt);padding:13px 0}
   aside h2{font-size:17px;margin-bottom:8px}
@@ -98,6 +106,7 @@
 <main class="wrap layout">
   <div id="practice">
     <div class="controls">
+      <label>難度<select id="difficulty"><option value="advanced">進階牌例</option><option value="basic">基礎題庫</option><option value="all">全部</option></select></label>
       <label>主題<select id="topic"><option value="">全部主題</option></select></label>
       <label id="dueLabel">複習範圍<select id="scope"><option value="all">全部閃卡</option><option value="due">今日待複習</option></select></label>
     </div>
@@ -119,10 +128,12 @@
     </div>
   </section>
 </main>
+<script src="./advanced.js"></script>
+<script src="./waits.js"></script>
 <script>
 "use strict";
 const topics = ["牌效率", "吃碰槓", "攻守判斷", "胡牌規則", "台數與莊家"];
-const questions = [
+const basicQuestions = [
   {
     id:"cut-two-sided", topic:0, title:"留下兩面聽，這巡打哪張？",
     scene:"前段巡目，手上已有四組面子和一對白板。只比目前可胡的牌種，先不考慮台數或防守。",
@@ -270,6 +281,8 @@ const questions = [
     options:["保留混一色的聽牌", "拆字牌追清一色", "先把成形面子拆掉，保留兩條路"], explanation:"剩餘巡數直接限制能做到的牌型。混一色已聽，仍可等自摸或別家打出胡張。追清一色所需的摸牌次數已超過題示機會。"
   }
 ];
+const questions = [...advancedQuestions, ...basicQuestions];
+const advancedIds = new Set(advancedQuestions.map(card => card.id));
 const rules = [
   ["十六張與一般胡牌", "四人十六張，莊家起手十七張先打。一般胡牌要五組面子加一對將眼，已吃、碰、槓的面子照算。花牌獨立計算，槓多一張實體牌。嚦咕嚦咕等特殊牌型要先確認桌規。"],
   ["吃、碰、槓的取捨", "吃只取上家的捨牌。吃碰之前先想完成後要打哪張、距離聽牌差幾步、是否拆掉唯一將眼。碰槓、胡牌衝突與吃牌換張依桌規處理。"],
@@ -359,15 +372,12 @@ function button(label, className, handler) {
   return node;
 }
 
-function handFor(question, interactive, onPick) {
-  const deck = el("div", "table");
+function tileRow(codes, interactive, onPick, drawn = false) {
   const hand = el("div", "tiles");
-  const codes = question.hand.split(" ");
-  deck.append(el("p", "", interactive ? "選一張捨牌" : "手牌 ・ " + codes.length + " 張"), hand);
   for (const [index, code] of codes.entries()) {
     const suit = ({m:"man", p:"dot", s:"bamboo"})[code[1]] || ("RGB".includes(code) ? "dragon" : "wind");
     const tile = el(interactive ? "button" : "span", "tile " + suit);
-    if (question.drawn && index === codes.length - 1) tile.classList.add("drawn");
+    if (drawn && index === codes.length - 1) tile.classList.add("drawn");
     const name = tileName(code);
     tile.append(el("span", "", name[0]), el("small", "", name[1]));
     if (interactive) {
@@ -378,17 +388,70 @@ function handFor(question, interactive, onPick) {
     }
     hand.append(tile);
   }
+  return hand;
+}
+
+function handFor(question, interactive, onPick) {
+  const deck = el("div", "table");
+  function addRow(label, contents) {
+    const row = el("div", "board-row");
+    row.append(el("p", "", label), contents);
+    deck.append(row);
+  }
+  if (question.melds) {
+    const groups = el("div", "tiles melds");
+    for (const group of question.melds) groups.append(tileRow(group.split(" ")));
+    addRow("自己已亮出的面子", groups);
+  }
+  if (question.seen) addRow("其他已見牌", tileRow(question.seen.split(" ")));
+  if (question.hand) {
+    const codes = question.hand.split(" ");
+    addRow(interactive ? "選一張捨牌" : "手牌 ・ " + codes.length + " 張",
+      tileRow(codes, interactive, onPick, question.drawn));
+  }
   return deck;
 }
 
-function showResult(panel, card, prefix, missed = false) {
+function comparisonFor(card, picked) {
+  const table = el("table", "comparison");
+  const header = el("thead");
+  const labels = el("tr");
+  for (const label of ["打出", "胡張與各自未見數", "合計"]) {
+    const cell = el("th", "", label);
+    cell.scope = "col";
+    labels.append(cell);
+  }
+  header.append(labels);
+  const rows = el("tbody");
+  for (const {discard, waits, total} of compareDiscards(card)) {
+    const row = el("tr", discard === picked ? "picked" : "");
+    const label = el("th", discard === card.answer ? "best" : "", tileName(discard));
+    label.scope = "row";
+    const detail = waits.map(({tile, unseen}) => tileName(tile) + " ×" + unseen).join("、");
+    row.append(label, el("td", "", detail || "未聽"), el("td", "", String(total)));
+    rows.append(row);
+  }
+  table.append(el("caption", "", "逐張比較"), header, rows);
+  return table;
+}
+
+function showResult(panel, card, prefix, missed = false, picked) {
   panel.classList.toggle("miss", missed);
   panel.replaceChildren(el("strong", "", prefix), el("p", "", card.explanation));
+  if (card.melds && card.answer) panel.append(comparisonFor(card, picked));
+  if (card.change) {
+    const change = el("p");
+    change.append(el("strong", "", "換個條件 "), document.createTextNode(card.change));
+    panel.append(change);
+  }
 }
 
 function resetQueue() {
   const filter = $("topic").value;
-  const filtered = questions.filter(card => filter === "" || card.topic === Number(filter));
+  const difficulty = $("difficulty").value;
+  const filtered = questions.filter(card =>
+    (filter === "" || card.topic === Number(filter)) &&
+    (difficulty === "all" || advancedIds.has(card.id) === (difficulty === "advanced")));
   if (mode === "errors") {
     queue = filtered.filter(card => state.mistakes[card.id]);
   } else if (mode === "flash" && $("scope").value === "due") {
@@ -411,7 +474,8 @@ function renderCard(focus = false) {
   const card = queue[position];
   if (!card) {
     const title = el("h2", "", queue.length ? "這輪練完了" :
-      mode === "errors" ? "這個範圍目前沒有錯題" : "這個範圍目前沒有待複習卡");
+      mode === "errors" ? "這個範圍目前沒有錯題" :
+      mode === "flash" ? "這個範圍目前沒有待複習卡" : "這個範圍目前沒有題目");
     host.append(title);
     const controls = el("div", "actions");
     controls.append(button(mode === "errors" ? "回實戰題" : "重新選題", "btn primary",
@@ -422,12 +486,20 @@ function renderCard(focus = false) {
         resetQueue();
       }));
     }
+    if (!queue.length && ($("difficulty").value !== "all" || $("topic").value !== "")) {
+      controls.append(button("清除難度與主題篩選", "btn", () => {
+        $("difficulty").value = "all";
+        $("topic").value = "";
+        resetQueue();
+      }));
+    }
     host.append(controls);
     if (focus) controls.firstElementChild.focus();
     return;
   }
   const meta = el("div", "meta");
-  meta.append(el("strong", "", topics[card.topic]), el("span", "", "第 " + (position + 1) + " / " + queue.length + " 題"));
+  meta.append(el("strong", "", (advancedIds.has(card.id) ? "進階" : "基礎") + " · " + topics[card.topic]),
+    el("span", "", "第 " + (position + 1) + " / " + queue.length + " 題"));
   const heading = el("h2", "", card.title);
   heading.tabIndex = -1;
   host.append(meta, heading, el("p", "scene", card.scene));
@@ -455,12 +527,12 @@ function renderCard(focus = false) {
     }
     if (!correct) picked.classList.add("wrong");
     result.classList.add("result");
-    showResult(result, card, (correct ? "答對了： " : "建議答案： ") + answerLabel, !correct);
+    showResult(result, card, (correct ? "答對了： " : "建議答案： ") + answerLabel, !correct, value);
     actions.replaceChildren(button("下一題", "btn primary", moveNext));
     actions.firstElementChild.focus();
   }
 
-  if (card.hand) host.append(handFor(card, mode !== "flash" && Boolean(card.answer), choose));
+  if (card.hand || card.seen) host.append(handFor(card, mode !== "flash" && Boolean(card.answer), choose));
   if (mode === "flash") {
     actions.append(button("翻面看解答", "btn primary", () => {
       result.classList.add("result");
@@ -524,6 +596,7 @@ for (const tab of document.querySelectorAll("[data-mode]")) {
   tab.addEventListener("click", () => setMode(tab.dataset.mode));
 }
 $("topic").addEventListener("change", resetQueue);
+$("difficulty").addEventListener("change", resetQueue);
 $("scope").addEventListener("change", resetQueue);
 $("search").addEventListener("input", renderRules);
 $("dueLabel").hidden = true;
