@@ -90,13 +90,15 @@
     .nav{padding-inline:9px}
   }
 </style>
+<link rel="stylesheet" href="./desk.css">
 </head>
 <body>
 <header>
   <div class="wrap">
     <div class="mast"><span class="seal" aria-hidden="true">中</span><div><h1>牌桌筆記</h1><p>台灣十六張麻將</p></div></div>
     <nav aria-label="練習模式">
-      <button class="nav" type="button" data-mode="quiz" aria-pressed="true">實戰題</button>
+      <button class="nav" type="button" data-mode="board" aria-pressed="true">牌局推演</button>
+      <button class="nav" type="button" data-mode="quiz" aria-pressed="false">實戰題</button>
       <button class="nav" type="button" data-mode="flash" aria-pressed="false">閃卡</button>
       <button class="nav" type="button" data-mode="errors" aria-pressed="false">錯題本</button>
       <button class="nav" type="button" data-mode="rules" aria-pressed="false">觀念庫</button>
@@ -104,15 +106,76 @@
   </div>
 </header>
 <main class="wrap layout">
-  <div id="practice">
+  <section id="board" aria-label="四家牌桌">
+    <div class="desk-head">
+      <div class="scenario">
+        <select id="deal" aria-label="牌局選擇">
+          <option value="31">進階 · 吃碰與摸序</option>
+          <option value="2">進階 · 一進聽的代價</option>
+          <option value="47">進階 · 同進張的三條路</option>
+          <option value="4">進階 · 開槓後的牌流</option>
+          <option value="62">進階 · 兩家三副露</option>
+          <option value="8">進階 · 拆對與碰聽</option>
+          <option value="42">進階 · 擋吃與防槍</option>
+          <option value="64">進階 · 上家的雙對</option>
+          <option value="25">簡單 · 保留將眼</option>
+          <option value="0">自由局 · 從起手開始</option>
+        </select>
+        <button id="restart" class="tool" title="重打這一局" aria-label="重打這一局"></button>
+        <button id="random" class="tool" title="隨機開新局" aria-label="隨機開新局"></button>
+      </div>
+      <div class="desk-actions">
+        <div class="switch" aria-label="看牌方式">
+          <button id="reveal" aria-pressed="true">四家明牌</button>
+          <button id="conceal" aria-pressed="false">暗牌</button>
+        </div>
+        <button id="house" class="tool" aria-label="推演桌規" title="推演桌規"></button>
+      </div>
+    </div>
+    <div class="studio">
+      <div class="felt">
+        <div class="round"><strong>東風圈 · 東家莊</strong><span id="remaining"></span></div>
+        <div id="players"></div>
+        <div id="moveBar" class="move-bar"></div>
+      </div>
+      <div class="report">
+        <div class="report-head">
+          <button id="historyTab" aria-pressed="true">牌流紀錄</button>
+          <button id="analysisTab" aria-pressed="false">捨牌比較</button>
+        </div>
+        <div id="reportBody"></div>
+        <div class="transport">
+          <div class="playback">
+            <button id="undo" class="tool" title="回到上次決策" aria-label="回到上次決策"></button>
+            <button id="back" class="tool" title="上一步" aria-label="上一步"></button>
+            <button id="play" class="tool" title="播放" aria-label="播放"></button>
+            <button id="next" class="tool" title="下一步" aria-label="下一步"></button>
+            <button id="forward" class="tool" title="到下一次決策" aria-label="到下一次決策"></button>
+          </div>
+          <div class="timeline">
+            <input type="range" min="0" max="0" value="0" id="scrub" aria-label="牌流進度">
+            <span id="step"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+    <dialog id="tableRules" aria-labelledby="houseTitle">
+      <h2 id="houseTitle">推演桌規</h2>
+      <p>台灣十六張，東家起手 17 張，其餘各 16 張。含花牌 144 張，留尾 16 張。花牌、槓牌由尾端補牌，補花連補。一般胡牌採五組面子加一對將。</p>
+      <p>胡牌優先，同時胡牌按出牌順序就近攔胡。碰與明槓優先於吃，吃只接上家。吃碰後不立即打同張。可搶加槓。放過胡張後到自己下次打牌前不可胡。最後一張只可胡。</p>
+      <p>電腦以進聽距離和有效未見張數選牌，吃碰以能縮短距離或明顯增加進張為主。對手看不到別家暗手與牌牆，推演顯示的是這套策略的選擇。每局獨立，練到胡牌或流局，特殊牌型與底台結算另見題庫。</p>
+      <form method="dialog"><button class="btn primary">回到牌桌</button></form>
+    </dialog>
+  </section>
+  <div id="practice" hidden>
     <div class="controls">
-      <label>難度<select id="difficulty"><option value="advanced">進階牌例</option><option value="basic">基礎題庫</option><option value="all">全部</option></select></label>
+      <label>難度<select id="difficulty"><option value="advanced">進階</option><option value="basic">簡單</option><option value="all">全部</option></select></label>
       <label>主題<select id="topic"><option value="">全部主題</option></select></label>
       <label id="dueLabel">複習範圍<select id="scope"><option value="all">全部閃卡</option><option value="due">今日待複習</option></select></label>
     </div>
     <section id="card" class="surface" aria-label="練習題"></section>
   </div>
-  <aside id="stats" aria-label="學習紀錄">
+  <aside id="stats" aria-label="學習紀錄" hidden>
     <h2>學習紀錄</h2>
     <dl><div><dt>今日練習</dt><dd id="today"></dd></div><div><dt>實戰答對率</dt><dd id="rate"></dd></div><div><dt>待複習</dt><dd id="due"></dd></div></dl>
     <p id="storageNote" class="storage" hidden>此瀏覽器無法保存紀錄。本次練習仍可使用。</p>
@@ -130,6 +193,8 @@
 </main>
 <script src="./advanced.js"></script>
 <script src="./waits.js"></script>
+<script src="./vendor.js"></script>
+<script src="./table.js"></script>
 <script>
 "use strict";
 const topics = ["牌效率", "吃碰槓", "攻守判斷", "胡牌規則", "台數與莊家"];
@@ -301,7 +366,8 @@ const state = {reviews:{}, mistakes:{}, correct:0, total:0, today:0, day:""};
 const $ = id => document.getElementById(id);
 const names = {"m":"萬", "p":"筒", "s":"索", E:"東風", S:"南風", W:"西風", N:"北風", R:"紅中", G:"青發", B:"白板"};
 const digits = "一二三四五六七八九";
-let mode = "quiz";
+let mode = "board";
+let practiceMode = null;
 let queue = [];
 let position = 0;
 
@@ -444,6 +510,13 @@ function showResult(panel, card, prefix, missed = false, picked) {
     change.append(el("strong", "", "換個條件 "), document.createTextNode(card.change));
     panel.append(change);
   }
+  if (card.deal) {
+    const open = button("進牌桌驗證", "btn", () => {
+      setMode("board");
+      $("board").dispatchEvent(new CustomEvent("study", {detail:card.deal}));
+    });
+    panel.append(open);
+  }
 }
 
 function resetQueue() {
@@ -498,11 +571,17 @@ function renderCard(focus = false) {
     return;
   }
   const meta = el("div", "meta");
-  meta.append(el("strong", "", (advancedIds.has(card.id) ? "進階" : "基礎") + " · " + topics[card.topic]),
+  meta.append(el("strong", "", (advancedIds.has(card.id) ? "進階" : "簡單") + " · " + topics[card.topic]),
     el("span", "", "第 " + (position + 1) + " / " + queue.length + " 題"));
   const heading = el("h2", "", card.title);
   heading.tabIndex = -1;
   host.append(meta, heading, el("p", "scene", card.scene));
+  if (card.deal) {
+    const game = Table.opening(card.deal).at(-1);
+    const deck = el("div", "felt example");
+    deck.append(...BoardView.example(game));
+    host.append(deck);
+  }
   const result = el("div");
   result.setAttribute("aria-live", "polite");
   const actions = el("div", "actions");
@@ -583,12 +662,17 @@ function setMode(next) {
   for (const tab of document.querySelectorAll("[data-mode]")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
   }
-  $("practice").hidden = mode === "rules";
-  $("stats").hidden = mode === "rules";
+  $("board").hidden = mode !== "board";
+  $("practice").hidden = mode === "rules" || mode === "board";
+  $("stats").hidden = $("practice").hidden;
   $("rules").hidden = mode !== "rules";
   $("dueLabel").hidden = mode !== "flash";
+  if (mode === "board") return;
   if (mode === "rules") renderRules();
-  else resetQueue();
+  else if (mode !== practiceMode) {
+    practiceMode = mode;
+    resetQueue();
+  }
 }
 
 topics.forEach((topic, index) => $("topic").add(new Option(topic, index)));
@@ -601,7 +685,7 @@ $("scope").addEventListener("change", resetQueue);
 $("search").addEventListener("input", renderRules);
 $("dueLabel").hidden = true;
 renderStats();
-resetQueue();
 </script>
+<script src="./desk.js"></script>
 </body>
 </html>
