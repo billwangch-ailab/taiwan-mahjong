@@ -7,6 +7,7 @@
   const page = new URL(location.href);
   const requestedRoom = (page.searchParams.get("room") || "").toUpperCase();
   const storageKey = "mahjong-room-seat-v1";
+  const api = document.documentElement.dataset.api || "";
   const hosted = document.documentElement.dataset.transport === "poll";
   const lobby = $("game-lobby");
   const room = $("room");
@@ -88,7 +89,7 @@
   async function poll(generation) {
     if (generation !== pollGeneration) return;
     try {
-      const response = await fetch("/api/rooms/" + session.code + "/state", {
+      const response = await fetch(api + "/api/rooms/" + session.code + "/state", {
         headers: {Authorization: "Bearer " + session.token},
         signal: AbortSignal.timeout(6000)
       });
@@ -139,7 +140,7 @@
   async function send(path, payload, token) {
     const headers = {"Content-Type": "application/json"};
     if (token) headers.Authorization = "Bearer " + token;
-    const response = await fetch(path, {method: "POST", headers, body: JSON.stringify(payload)});
+    const response = await fetch(api + path, {method: "POST", headers, body: JSON.stringify(payload)});
     const data = await response.json();
     if (!response.ok) {
       if (data.state && data.state.step >= (state?.step ?? 0) && (data.state.revision ?? revision) >= revision) {
@@ -353,7 +354,7 @@
     previous = null;
   }
   if (requestedRoom) codeInput.value = requestedRoom;
-  if (page.searchParams.has("play") || requestedRoom) setMode("game");
+  setMode("game");
   if (previous?.code && previous.token && (!requestedRoom || requestedRoom === previous.code) &&
       location.protocol !== "file:") {
     remember(previous);

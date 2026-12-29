@@ -1,8 +1,8 @@
 # 牌桌筆記
 
-台灣十六張麻將練習。[開啟牌桌](https://billwangch-ailab.github.io/taiwan-mahjong/)，或將整個專案放在本機，以瀏覽器開啟 `index.html`。不需要伺服器，複習紀錄放在該瀏覽器的本機儲存空間。
+[開始遊戲](https://billwangch-ailab.github.io/taiwan-mahjong/) 可直接開房或和電腦對戰。GitHub Pages 提供首頁，牌局由雲端後端同步。[牌局推演與進階練習](https://billwangch-ailab.github.io/taiwan-mahjong/practice.html) 保留在同一網站。
 
-[開啟線上對局](https://taiwan-mahjong-table.billwang-investor.chatgpt.site/?play=1)，可用房間碼跟朋友打，或抽三名電腦對手。連線版原始碼放在 `online/`。本機執行 `node online/app/server.cjs` 後，從 `http://localhost:8787/?play=1` 進入。
+連線版原始碼放在 `online/`。本機可執行 `node online/app/server.cjs` 後開啟 `http://localhost:8787/`。
 
 ## 四家推演
 

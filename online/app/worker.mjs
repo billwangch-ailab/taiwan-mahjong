@@ -102,7 +102,7 @@ async function enter(request, db) {
     const game = new Mahjong();
     const now = Date.now();
     if (data.solo === true) {
-      seats.splice(1, 3, ...computerSeats());
+      seats.splice(1, 3, ...computerSeats(name));
       game.start();
     }
     await db.prepare("DELETE FROM rooms WHERE touched < ?").bind(now - roomLifetime).run();
@@ -168,8 +168,8 @@ async function accessRoom(request, db, code, write) {
   return bad("牌桌正在同步，請再試一次。", 409);
 }
 
-export default {
-  async fetch(request, env) {
+const pagesOrigin = "https://billwangch-ailab.github.io";
+async function handle(request, env) {
     const url = new URL(request.url);
     const {pathname} = url;
     const method = request.method;
@@ -183,7 +183,7 @@ export default {
     }
     if (method === "POST") {
       const origin = request.headers.get("Origin");
-      if (origin && origin !== url.origin) return bad("請從遊戲頁面送出操作。", 403);
+      if (origin && origin !== url.origin && origin !== pagesOrigin) return bad("請從遊戲頁面送出操作。", 403);
       if (!request.headers.get("Content-Type")?.startsWith("application/json")) return bad("無法讀取操作。", 415);
     }
     try {
@@ -198,5 +198,16 @@ export default {
       console.error("Mahjong request failed", error.name);
       return bad("牌桌伺服器暫時無法回應。", 503);
     }
+}
+
+export default {
+  async fetch(request, env) {
+    if (request.headers.get("Origin") !== pagesOrigin) return handle(request, env);
+    const response = request.method === "OPTIONS" ? new Response(null, {status: 204}) : await handle(request, env);
+    response.headers.set("Access-Control-Allow-Origin", pagesOrigin);
+    response.headers.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", "Authorization, Content-Type");
+    response.headers.set("Vary", "Origin");
+    return response;
   }
 };

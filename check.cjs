@@ -3,7 +3,7 @@ const fs = require("node:fs");
 const vm = require("node:vm");
 const path = require("node:path");
 
-const html = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+const html = fs.readFileSync(path.join(__dirname, "practice.html"), "utf8");
 const scripts = Array.from(html.matchAll(/<script(?: src="([^"]+)")?>([\s\S]*?)<\/script>/g),
   ([, src, inline]) => src ? fs.readFileSync(path.join(__dirname, src), "utf8") : inline);
 const saved = new Map();

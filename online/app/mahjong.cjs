@@ -285,26 +285,57 @@ class Mahjong {
   }
 }
 
+function liveWaits(hand, open, visible) {
+  let remaining = 0;
+  for (const tile of tiles) {
+    const unseen = 4 - (visible.get(tile) || 0);
+    if (unseen > 0 && canHu([...hand, tile], open)) remaining += unseen;
+  }
+  return remaining;
+}
+
 function botAction(game, seat) {
   const options = game.choicesFor(seat);
   const hu = options.find(option => option.kind === "hu");
   if (hu) return hu.id;
+  const player = game.players[seat];
+  if (game.phase !== "respond" && (game.phase !== "discard" || game.turn !== seat)) return undefined;
+  if (game.phase === "respond" && !options.length) return undefined;
+  const visible = new Map();
+  const seen = tile => visible.set(tile, (visible.get(tile) || 0) + 1);
+  player.hand.forEach(seen);
+  game.players.forEach((other, index) => {
+    other.river.forEach(seen);
+    other.melds.filter(meld => index === seat || meld.kind !== "closed").forEach(meld => meld.tiles.forEach(seen));
+  });
   if (game.phase === "respond") {
-    return options.find(option => ["kong", "pong", "chi"].includes(option.kind))?.id ??
-      options.find(option => option.kind === "pass")?.id;
+    const current = liveWaits(player.hand, player.melds.length, visible);
+    let best = current ? current * 100 : 0;
+    let choice = "pass";
+    for (const option of options) {
+      if (!option.tiles) continue;
+      const rest = [...player.hand];
+      for (const tile of option.used ?? option.tiles.slice(1)) rest.splice(rest.indexOf(tile), 1);
+      const discards = option.kind === "kong" ? [null] : new Set(rest);
+      for (const discard of discards) {
+        const after = [...rest];
+        if (discard) after.splice(after.indexOf(discard), 1);
+        const wait = liveWaits(after, player.melds.length + 1, visible);
+        const pair = after.some(tile => count(after, tile) >= 2);
+        const score = wait * 100 + (pair ? 2 : -1) + (option.kind === "kong" ? 1 : 0);
+        if (score > best) { best = score; choice = option.id; }
+      }
+    }
+    return choice;
   }
-  if (game.phase !== "discard" || game.turn !== seat) return undefined;
   const kong = options.find(option => ["closed", "add"].includes(option.kind));
   if (kong) return kong.id;
-
-  const player = game.players[seat];
   const counts = new Map();
   for (const tile of player.hand) counts.set(tile, (counts.get(tile) ?? 0) + 1);
   const candidates = [...counts.keys()].map(tile => {
     const next = player.hand.slice();
     next.splice(next.indexOf(tile), 1);
-    const waits = tiles.filter(candidate => count(next, candidate) < 4 &&
-      canHu([...next, candidate], player.melds.length)).length;
+    const waits = liveWaits(next, player.melds.length, visible);
     let keep = (counts.get(tile) - 1) * 5;
     const index = tileIndex.get(tile);
     if (index < 27) {
@@ -320,8 +351,9 @@ function botAction(game, seat) {
   return "discard:" + candidates[0].tile;
 }
 
-function computerSeats() {
-  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "麻將之神"];
+function computerSeats(humanName = "") {
+  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "麻將之神"].filter(name =>
+    name.toLowerCase() !== humanName.normalize("NFKC").trim().toLowerCase());
   return Array.from({length: 3}, () => ({
     name: names.splice(randomInt(names.length), 1)[0], bot: true
   }));

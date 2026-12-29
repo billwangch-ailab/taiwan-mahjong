@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="zh-Hant-TW">
+<html data-transport="poll" data-api="https://taiwan-mahjong-table.billwang-investor.chatgpt.site" lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -38,15 +38,56 @@
   .scene{margin:10px 0 16px;color:var(--muted)}
   .table{background:var(--felt);color:#ebf6ef;border-radius:6px;padding:12px;margin:14px 0 18px}
   .table p{font-size:13px;margin-bottom:8px}
-  .board-row+.board-row{margin-top:14px}
-  .melds{gap:12px}
   .tiles{display:flex;gap:5px;flex-wrap:wrap}
-  .tile{width:34px;height:46px;flex:0 0 34px;border-radius:4px;border:1px solid #d6c8ad;border-bottom:4px solid #c4b48e;background:#fffdf4;color:#19463a;display:grid;align-content:center;justify-items:center;font-weight:800;line-height:1.03;padding:0}
-  .tile small{font-size:12px;margin-top:2px}
-  .tile.man,.tile.dragon{color:var(--red)}
-  .tile.dot{color:#234d82}
-  .tile.drawn{margin-left:7px;background:#fff1d0}
-  button.tile:hover:not(:disabled){outline:2px solid var(--gold);outline-offset:2px}
+  .tile{
+    --tile-width:36px;--tile-height:51px;--tile-depth:8px;
+    display:grid;place-items:center;width:var(--tile-width);height:var(--tile-height);
+    flex:0 0 var(--tile-width);padding:0 0 var(--tile-depth);position:relative;isolation:isolate;
+    border:0;border-radius:7px;color:#163d2c;
+    background:linear-gradient(#378c6a 30%,#1c614c 59%,#0b3229 92%);
+    box-shadow:0 2px 2px #061b16a0,inset 0 -1px #0e3026;
+    font-family:"Songti TC","Noto Serif TC","PMingLiU",serif;font-weight:800;line-height:1;
+  }
+  .tile::before{
+    content:"";position:absolute;inset:0 0 var(--tile-depth);z-index:-1;border-radius:7px 7px 5px 5px;
+    border:1px solid #cbbd9f;background:linear-gradient(145deg,#fffefa 6%,#fbf5e7 62%,#e9d9b8);
+    box-shadow:inset 1px 1px 0 #fff,inset -2px -2px 0 #cdbb9690,0 2px #c9ac7d;
+  }
+  .tile-art{display:grid;place-items:center;font-size:21px;text-shadow:0 1px #fff9ed}
+  .tile.man .tile-art{font-size:16px;color:#202e32}
+  .tile.man small{font-size:14px;color:#a2252c;margin-top:1px}
+  .tile.red .tile-art{color:#a2252c}
+  .tile.white .tile-art{width:56%;height:69%;border:2px solid #34536f;border-radius:3px;box-shadow:inset 0 0 0 1px #a0b2bd}
+  .tile.drawn{margin-left:6px}
+  .tile.drawn::before{background:linear-gradient(145deg,#fffef5,#f4e2b3);border-color:#d5b47a}
+  .pattern{width:76%;height:79%;position:relative}
+  .mark{position:absolute;left:var(--x);top:var(--y);transform:translate(-50%,-50%);color:#225b46}
+  .mark.navy{color:#294863}
+  .mark.red{color:#a62a30}
+  .pip{
+    width:27%;aspect-ratio:1;border-radius:50%;border:1px solid currentColor;
+    background:radial-gradient(circle,currentColor 0 27%,#fff8e3 32% 49%,currentColor 55% 74%,#fff8e3 80%);
+    box-shadow:0 1px #78634460;
+  }
+  .dot.one .pip{width:65%;border-width:2px;background:radial-gradient(circle,#a62a30 0 20%,#fff8e3 23% 31%,#225b46 34% 46%,#fff8e3 49% 58%,#225b46 62%)}
+  .reed{
+    width:22%;height:28%;border:1px solid currentColor;border-radius:42% 42% 37% 37%;
+    background:linear-gradient(90deg,currentColor 0 18%,#fff8e3 26% 34%,currentColor 43% 100%);
+  }
+  .bamboo.eight .reed{height:22%}
+  .reed::before,.reed::after{content:"";position:absolute;left:-1px;right:-1px;height:1px;background:#fff8e3a0;top:31%}
+  .reed::after{top:64%}
+  .bird{width:70%;height:76%;position:relative}
+  .bird-body,.bird-head,.bird-tail{position:absolute}
+  .bird-body{width:48%;height:31%;left:30%;top:45%;border-radius:65% 62% 54% 44%;background:#225b46;transform:rotate(-28deg);box-shadow:0 1px #142f29}
+  .bird-head{width:32%;height:25%;left:62%;top:23%;border-radius:60% 65% 50% 65%;background:radial-gradient(circle at 71% 35%,#fff8e3 0 10%,#225b46 14%);transform:rotate(-18deg)}
+  .bird-head::after{content:"";position:absolute;left:90%;top:38%;width:37%;height:35%;background:#a62a30;clip-path:polygon(0 0,100% 50%,0 100%)}
+  .bird-tail{width:46%;height:37%;left:6%;top:46%;background:#a62a30;border-radius:0 74% 5% 66%;transform:rotate(-19deg);border-bottom:2px solid #225b46}
+  .river{margin-top:12px}
+  .river .tile{--tile-width:29px;--tile-height:39px;--tile-depth:5px}
+  .river .tile.man small{font-size:11px}
+  .river .tile.man .tile-art{font-size:13px}
+  button.tile:hover:not(:disabled){transform:translateY(-2px);outline:2px solid var(--gold);outline-offset:2px}
   .choices{display:grid;gap:8px}
   .choice{display:flex;gap:10px;text-align:left;width:100%}
   .choice span{color:var(--muted);font-weight:650}
@@ -58,12 +99,6 @@
   .result{margin:16px 0;padding:12px 14px;border-left:4px solid var(--felt);background:#edf4ee}
   .result.miss{background:#f9eeeb;border-color:var(--red)}
   .result p{margin-top:4px}
-  .comparison{width:100%;margin-top:12px;border-collapse:collapse;font-size:14px;table-layout:fixed}
-  .comparison caption{text-align:left;font-weight:700;margin-bottom:4px}
-  .comparison th,.comparison td{padding:6px 5px;border-bottom:1px solid var(--line);text-align:left;overflow-wrap:anywhere}
-  .comparison th:first-child,.comparison th:last-child{width:17%;min-width:0}
-  .comparison .picked{font-weight:700;background:#fff4d9}
-  .comparison .best{color:#0f5440;font-weight:700}
   .actions{margin-top:14px}
   aside{border-top:3px solid var(--felt);padding:13px 0}
   aside h2{font-size:17px;margin-bottom:8px}
@@ -79,6 +114,50 @@
   .rule p{margin-top:4px}
   .sources{margin-top:12px;font-size:14px;display:flex;flex-wrap:wrap;gap:8px 16px}
   a{color:#155344;text-underline-offset:3px}
+  .game{grid-column:1/-1;min-width:0}
+  .game .game-error{color:var(--red);margin:10px 0}
+  .game .game-error a{margin-left:5px}
+  .game-lobby{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,.8fr);gap:32px;align-items:center}
+  .game-lobby h2{margin-bottom:14px}
+  .game-lobby form{display:grid;gap:12px;max-width:320px}
+  .game-lobby input,.invite input{min-width:0;width:100%}
+  .game-preview{display:grid;place-content:center;min-height:184px;border:1px solid #e9d9aa45;border-radius:14px;
+    background:radial-gradient(ellipse at 45% 30%,#2c6556,#153b34);box-shadow:inset 0 0 35px #062a1d95}
+  .game-preview .tiles{justify-content:center;gap:7px;padding:14px}
+  .game-preview .tile{--tile-width:54px;--tile-height:75px;--tile-depth:12px}
+  .game-preview .tile-art{font-size:29px}
+  .game-preview .tile.man .tile-art{font-size:22px}
+  .game-preview .tile.man small{font-size:19px}
+  .room-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+  .room-header strong{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+  .invite{display:flex;gap:8px;align-items:end;margin:10px 0}
+  .invite label{flex:1;max-width:400px}
+  .room-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:14px 0}
+  .room-slot{padding:12px;border:1px solid var(--line);border-radius:8px;overflow-wrap:anywhere}
+  .room-slot span{display:block;color:var(--muted);font-size:13px}
+  .game-surface{background:radial-gradient(ellipse at top,#266154,#113c33);color:#f9f5e7;border-radius:12px;padding:14px;min-width:0}
+  .game-opponents{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+  .game-seat{background:#072d235c;border:1px solid #e9d9aa35;border-radius:8px;padding:9px;min-width:0}
+  .game-seat.active{border-color:var(--gold)}
+  .game-seat h3{font-size:14px;overflow-wrap:anywhere}
+  .game-seat p{color:#d8e9e1;font-size:12px;margin:2px 0}
+  .game-seat .tiles{gap:3px}
+  .game-seat .tile,.game-melds .tile{--tile-width:23px;--tile-height:32px;--tile-depth:5px}
+  .game-seat .tile-art,.game-melds .tile-art{font-size:16px}
+  .game-seat .tile.man .tile-art,.game-melds .tile.man .tile-art{font-size:11px}
+  .game-seat .tile.man small,.game-melds .tile.man small{font-size:10px}
+  .game-seat .tile.back::before,.game-melds .tile.back::before{background:linear-gradient(145deg,#438676,#154939);border-color:#79aa94}
+  .game-melds{display:flex;flex-wrap:wrap;gap:7px;margin-top:5px}
+  .game-turn{margin:14px 0 8px;font-weight:700;color:#f6dc9c}
+  .game-hand .tile,.winning-hand .tile{--tile-width:42px;--tile-height:60px;--tile-depth:10px}
+  .game-hand .tile.man .tile-art,.winning-hand .tile.man .tile-art{font-size:19px}
+  .game-hand .tile.man small,.winning-hand .tile.man small{font-size:16px}
+  .game-hand .tile.drawn{outline:1px solid var(--gold);outline-offset:2px}
+  .game-own{margin-top:12px}
+  .game-own:not(.active){border-color:#e9d9aa35}
+  .game-buttons{margin:12px 0 0}
+  .game-buttons .btn.primary{background:var(--gold);color:var(--ink);border-color:var(--gold)}
+  .game-help{margin-top:12px;font-size:13px;color:var(--muted)}
   @media(max-width:720px){
     .layout{grid-template-columns:1fr;gap:16px}
     main{padding-top:16px}
@@ -88,98 +167,93 @@
     dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
     dl div{display:block}
     .nav{padding-inline:9px}
+    .tile{--tile-width:34px;--tile-height:47px;--tile-depth:7px}
+    .game-lobby{grid-template-columns:1fr;gap:18px}
+    .game-preview{min-height:112px}
+    .game-preview .tile{--tile-width:40px;--tile-height:56px;--tile-depth:9px}
+    .game-preview .tile.man .tile-art{font-size:17px}
+    .game-preview .tile.man small{font-size:15px}
+    .game-hand .tile,.winning-hand .tile{--tile-width:35px;--tile-height:51px;--tile-depth:8px}
+    .game-surface{padding:10px}
+    .game-opponents{gap:4px}
+    .game-seat{padding:5px}
+    .game-seat .tile,.game-melds .tile{--tile-width:20px;--tile-height:29px}
+    .game-seat .tile.man .tile-art,.game-melds .tile.man .tile-art{font-size:9px}
+    .game-seat .tile.man small,.game-melds .tile.man small{font-size:9px}
+  }
+  .four-way{display:grid;grid-template-columns:minmax(68px,1fr) minmax(0,4fr) minmax(68px,1fr);grid-template-areas:". top ." "left middle right" ". bottom .";gap:7px;align-items:center}
+  .seat-top{grid-area:top}.seat-left{grid-area:left}.seat-right{grid-area:right}.seat-bottom{grid-area:bottom}
+  .four-way .game-seat{text-align:center;margin:0;max-width:100%;justify-self:center}
+  .four-way .game-melds{justify-content:center}
+  .table-center{grid-area:middle;display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr auto;grid-template-areas:"north north north" "west mark east" "south south south";align-items:center;gap:6px;padding:12px;min-height:230px;background:radial-gradient(ellipse,#387d64,#20533f);border:1px solid #a8bd873f;border-radius:15px;box-shadow:inset 0 1px 12px #092a253d}
+  .table-mark{grid-area:mark;font-size:12px;color:#eee0ae;text-align:center}
+  .discard-pile{gap:3px;min-width:0;justify-content:center}
+  .pile-top{grid-area:north}.pile-left{grid-area:west}.pile-right{grid-area:east}.pile-bottom{grid-area:south}
+  .discard-pile .tile{--tile-width:25px;--tile-height:34px;--tile-depth:4px;transform:translateY(var(--shift)) rotate(var(--tilt))}
+  .discard-pile .tile-art{font-size:16px}.discard-pile .tile.man .tile-art,.discard-pile .tile.man small{font-size:11px}
+  @media(max-width:650px){
+    .four-way{grid-template-columns:minmax(40px,1fr) minmax(0,5fr) minmax(40px,1fr);gap:3px}
+    .four-way .game-seat h3{font-size:12px}.four-way .game-seat p{font-size:10px}
+    .table-center{grid-template-columns:minmax(0,1fr) minmax(0,1fr);grid-template-rows:auto auto 1fr auto;grid-template-areas:"north north" "mark mark" "west east" "south south";padding:6px;min-height:175px}
+    .discard-pile{gap:2px}.discard-pile .tile{--tile-width:19px;--tile-height:27px;--tile-depth:3px}
+    .discard-pile .tile.man .tile-art,.discard-pile .tile.man small{font-size:9px}
   }
 </style>
-<link rel="stylesheet" href="./desk.css">
 </head>
 <body>
 <header>
   <div class="wrap">
     <div class="mast"><span class="seal" aria-hidden="true">中</span><div><h1>牌桌筆記</h1><p>台灣十六張麻將</p></div></div>
-    <nav aria-label="練習模式">
-      <button class="nav" type="button" data-mode="board" aria-pressed="true">牌局推演</button>
-      <button class="nav" type="button" data-mode="quiz" aria-pressed="false">實戰題</button>
+    <nav aria-label="牌桌筆記分頁">
+      <button class="nav" type="button" data-mode="game" aria-pressed="false">開始遊戲</button>
+      <button class="nav" type="button" data-mode="quiz" aria-pressed="true">實戰題</button>
       <button class="nav" type="button" data-mode="flash" aria-pressed="false">閃卡</button>
       <button class="nav" type="button" data-mode="errors" aria-pressed="false">錯題本</button>
       <button class="nav" type="button" data-mode="rules" aria-pressed="false">觀念庫</button>
+      <a class="nav" href="https://billwangch-ailab.github.io/taiwan-mahjong/practice.html">牌局推演</a>
     </nav>
   </div>
 </header>
 <main class="wrap layout">
-  <section id="board" aria-label="四家牌桌">
-    <div class="desk-head">
-      <div class="scenario">
-        <select id="deal" aria-label="牌局選擇">
-          <option value="31">進階 · 吃碰與摸序</option>
-          <option value="2">進階 · 一進聽的代價</option>
-          <option value="47">進階 · 同進張的三條路</option>
-          <option value="4">進階 · 開槓後的牌流</option>
-          <option value="62">進階 · 兩家三副露</option>
-          <option value="8">進階 · 拆對與碰聽</option>
-          <option value="42">進階 · 擋吃與防槍</option>
-          <option value="64">進階 · 上家的雙對</option>
-          <option value="25">簡單 · 保留將眼</option>
-          <option value="0">自由局 · 從起手開始</option>
-        </select>
-        <button id="restart" class="tool" title="重打這一局" aria-label="重打這一局"></button>
-        <button id="random" class="tool" title="隨機開新局" aria-label="隨機開新局"></button>
-      </div>
-      <div class="desk-actions">
-        <div class="switch" aria-label="看牌方式">
-          <button id="reveal" aria-pressed="true">四家明牌</button>
-          <button id="conceal" aria-pressed="false">暗牌</button>
-        </div>
-        <button id="house" class="tool" aria-label="推演桌規" title="推演桌規"></button>
-      </div>
-    </div>
-    <div class="studio">
-      <div class="felt">
-        <div class="round"><strong>東風圈 · 東家莊</strong><span id="remaining"></span></div>
-        <div id="players"></div>
-        <div id="moveBar" class="move-bar"></div>
-      </div>
-      <div class="report">
-        <div class="report-head">
-          <button id="historyTab" aria-pressed="true">牌流紀錄</button>
-          <button id="analysisTab" aria-pressed="false">捨牌比較</button>
-        </div>
-        <div id="reportBody"></div>
-        <div class="transport">
-          <div class="playback">
-            <button id="undo" class="tool" title="回到上次決策" aria-label="回到上次決策"></button>
-            <button id="back" class="tool" title="上一步" aria-label="上一步"></button>
-            <button id="play" class="tool" title="播放" aria-label="播放"></button>
-            <button id="next" class="tool" title="下一步" aria-label="下一步"></button>
-            <button id="forward" class="tool" title="到下一次決策" aria-label="到下一次決策"></button>
-          </div>
-          <div class="timeline">
-            <input type="range" min="0" max="0" value="0" id="scrub" aria-label="牌流進度">
-            <span id="step"></span>
-          </div>
-        </div>
-      </div>
-    </div>
-    <dialog id="tableRules" aria-labelledby="houseTitle">
-      <h2 id="houseTitle">推演桌規</h2>
-      <p>台灣十六張，東家起手 17 張，其餘各 16 張。含花牌 144 張，留尾 16 張。花牌、槓牌由尾端補牌，補花連補。一般胡牌採五組面子加一對將。</p>
-      <p>胡牌優先，同時胡牌按出牌順序就近攔胡。碰與明槓優先於吃，吃只接上家。吃碰後不立即打同張。可搶加槓。放過胡張後到自己下次打牌前不可胡。最後一張只可胡。</p>
-      <p>電腦以進聽距離和有效未見張數選牌，吃碰以能縮短距離或明顯增加進張為主。對手看不到別家暗手與牌牆，推演顯示的是這套策略的選擇。每局獨立，練到胡牌或流局，特殊牌型與底台結算另見題庫。</p>
-      <form method="dialog"><button class="btn primary">回到牌桌</button></form>
-    </dialog>
-  </section>
-  <div id="practice" hidden>
+  <div id="practice">
     <div class="controls">
-      <label>難度<select id="difficulty"><option value="advanced">進階</option><option value="basic">簡單</option><option value="all">全部</option></select></label>
       <label>主題<select id="topic"><option value="">全部主題</option></select></label>
       <label id="dueLabel">複習範圍<select id="scope"><option value="all">全部閃卡</option><option value="due">今日待複習</option></select></label>
     </div>
     <section id="card" class="surface" aria-label="練習題"></section>
   </div>
-  <aside id="stats" aria-label="學習紀錄" hidden>
+  <aside id="stats" aria-label="學習紀錄">
     <h2>學習紀錄</h2>
     <dl><div><dt>今日練習</dt><dd id="today"></dd></div><div><dt>實戰答對率</dt><dd id="rate"></dd></div><div><dt>待複習</dt><dd id="due"></dd></div></dl>
     <p id="storageNote" class="storage" hidden>此瀏覽器無法保存紀錄。本次練習仍可使用。</p>
   </aside>
+  <section id="game" class="surface game" aria-label="開始遊戲" hidden>
+    <div id="game-lobby" class="game-lobby">
+      <div>
+        <h2>四人牌桌</h2>
+        <form id="room-form">
+          <label>暱稱<input id="player-name" required maxlength="16" autocomplete="nickname"></label>
+          <label>房間碼<input id="join-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
+          <div class="actions">
+            <button class="btn primary" type="button" id="solo-game">和電腦打</button>
+            <button class="btn" type="button" id="create-room">建立房間</button>
+            <button class="btn" type="submit">加入房間</button>
+          </div>
+        </form>
+      </div>
+      <div class="game-preview" id="game-preview" aria-label="立體麻將牌預覽"></div>
+    </div>
+    <p id="game-error" class="game-error" role="alert" hidden></p>
+    <div id="room" hidden>
+      <div class="room-header"><h2>房間 <strong id="room-code"></strong></h2><span id="game-connection" role="status"></span></div>
+      <div class="invite" id="room-invite">
+        <label>房間連結<input id="invite-link" type="url" readonly></label>
+        <button class="btn" type="button" id="copy-invite">複製連結</button>
+      </div>
+      <div id="game-board"></div>
+    </div>
+    <p class="game-help" id="game-help" hidden>十六張，含花牌。一般五組面子加一對即可胡牌；可搶加槓。一炮一響，胡優先於碰槓，吃只接上家；同順位由離出牌者較近者優先。放棄只限當次出牌，本版不計台。</p>
+  </section>
   <section id="rules" class="surface rules" hidden>
     <h2>觀念庫與桌規</h2>
     <label>搜尋觀念<input type="search" id="search" placeholder="例如：過水、連莊、補花"></label>
@@ -188,166 +262,79 @@
       <a href="https://ssl.gamesofa.com/mj/?op=rule_guide&amp;topic=j" target="_blank" rel="noopener">神來也基本規則</a>
       <a href="https://mahjongmasters.com/rules/" target="_blank" rel="noopener">麻將大師賽事規則</a>
       <a href="https://cml88.com/%E8%B3%BD%E4%BA%8B%E8%A6%8F%E5%89%87/" target="_blank" rel="noopener">華人麻將競技聯盟</a>
+      <a href="https://sgriichimahjong.com/wp-content/uploads/2019/10/riichibook1.pdf#page=97" target="_blank" rel="noopener">Riichi Book I ・ 牌效率方法（日麻）</a>
     </div>
   </section>
 </main>
-<script src="./advanced.js"></script>
-<script src="./waits.js"></script>
-<script src="./vendor.js"></script>
-<script src="./table.js"></script>
 <script>
 "use strict";
 const topics = ["牌效率", "吃碰槓", "攻守判斷", "胡牌規則", "台數與莊家"];
-const basicQuestions = [
+const questions = [
   {
-    id:"cut-two-sided", topic:0, title:"留下兩面聽，這巡打哪張？",
-    scene:"前段巡目，手上已有四組面子和一對白板。只比目前可胡的牌種，先不考慮台數或防守。",
-    hand:"1m 2m 3m 4m 5m 6m 4p 5p 6p 8p 3s 4s 5s 6s B B 4s",
-    drawn:true,
-    answer:"8p", explanation:"打八筒，保留三、四索，聽二索和五索。以題示資訊計算，手上已有一張五索，兩種胡張合計最多還有七張未見。"
+    id:"split-four-waits", topic:0, title:"三張四索都要留嗎？",
+    scene:"第七巡，摸進七索。只比較打完能立刻聽牌的選擇，以未見胡張總數決定捨牌。下方列出與本題有關的牌河。",
+    hand:"1m 2m 3m 7m 8m 9m 1p 2p 3p 2s 3s 4s 4s 4s 5s 6s 7s",
+    seen:"5s 5s 8s 8s", drawn:true,
+    answer:"2s", explanation:"打二索，索子可拆成刻子或順子，聽二、三、五、八索，分別剩 3、3、1、2 張，合計 9 張。打四索或七索會改聽一、四、七索，合計 8 張。剛打出去的牌也要扣掉。"
   },
   {
-    id:"cut-visible", topic:0, title:"哪個單吊還有最多未見牌？",
-    scene:"四組順子和一組刻子都已成形，剩下九萬、二筒兩張單牌。場上另外看見兩張九萬，二筒尚未在場上出現。以未見張數選擇。",
-    hand:"1m 2m 3m 4m 5m 6m 9m 2p 5p 6p 7p 2s 3s 4s R R R",
-    answer:"9m", explanation:"打九萬，單吊二筒。扣掉手上的一張，二筒還有三張未見，九萬只剩一張未見。未見牌也可能在別家手中。"
+    id:"chi-three-ways", topic:1, title:"上家打四索，三種吃法哪個留得最好？",
+    scene:"第六巡。上家剛打四索，先前牌河另有一張四索、一張一索、三張七索。你決定吃牌，目標是立即聽牌，並讓未見胡張最多。",
+    hand:"1m 2m 3m 7m 8m 9m 1p 2p 3p 7p 2s 3s 5s 6s R R",
+    options:["吃成四五六索，打七筒", "吃成二三四索，打七筒", "吃成三四五索，打七筒"],
+    explanation:"吃成四五六索，留下二三索聽一、四索，剩 3＋2＝5 張。吃成二三四索，留下五六索聽四、七索，剩 2＋1＝3 張。吃成三四五索會留下二、六索，打七筒仍未聽。被吃進的四索已在副露，只扣一次。"
   },
   {
-    id:"cut-dead", topic:0, title:"三種孤張中，哪張應該先打？",
-    scene:"以留在聽牌且有未見牌為目標。其餘三張西風都已在桌面，四索未在桌面出現。",
-    hand:"1m 2m 3m 5m 6m 7m 6p 7p 4s 6s 7s 8s W B B B 8p",
-    drawn:true,
-    answer:"W", explanation:"打西風，留下單吊四索。此時已湊齊五組面子。若打四索改單吊西風，四張西風都已可見，沒有可胡的西風。"
+    id:"visible-flips-discard", topic:0, title:"三面聽剩六張，這巡改打哪張？",
+    scene:"第十巡，請逐一檢查候選捨牌。能當巡聽牌的選擇，以未見胡張最多者為準。下方列出與本題有關的牌河。",
+    hand:"7m 8m 9m 2p 3p 4p 4p 5p 6p 2s 3s 4s 5s 5s 6s 7s 8s",
+    seen:"1p 1p 7p 7p 1s 8s 8s 9s",
+    answer:"9m", explanation:"打九萬聽六、九萬，還有 4＋3＝7 張。打四筒雖聽一、四、七筒，場上已各出兩張一筒和七筒，這條路只剩 2＋2＋2＝6 張。打二、五、八索也各剩 6 張。"
   },
   {
-    id:"live-wait", topic:0, title:"兩面聽一定比單吊多張嗎？",
-    scene:"甲聽二、五索，兩種各已見三張。乙單吊白板，除手上那張外場上沒有白板。只比較未見胡張。",
-    options:["乙多一張", "甲多一張", "兩者相同"], explanation:"兩面剩 1＋1＝2 張未見。白板扣掉手裡那張後還有 3 張未見。看見幾種等待和牌還剩幾張，要分別計算。"
+    id:"defend-visible-wall", topic:2, title:"尾巡先守，哪張能排除上家的普通牌型？",
+    scene:"上家連莊、四副露，尾巡你仍兩進聽。你有一張西風、一張北風、一張九索。其餘三張西風都在公開區；北風公開兩張；七、八索各已見四張，但其他九索都未見。先只考慮上家的普通胡牌。",
+    options:["西風", "九索", "北風"],
+    explanation:"上家手裡沒有西風，無法用你的西風組將眼或刻子。七、八索都見光，只能排除九索被用來組順子，九索仍可能是將眼或刻子。北風仍有一張未見，對手可能剛好單吊北風。"
   },
   {
-    id:"float", topic:0, title:"早段同樣是孤張，先保留哪張？",
-    scene:"五筒與一索都不靠近手裡其他牌，目前沒有明顯威脅、花色需求或已見牌差異。只比較形成搭子的範圍。",
-    options:["保留五筒", "保留一索", "兩者能形成的搭子完全相同"], explanation:"五筒可和三至七筒建立對子或不同搭子，其中四、六筒可形成兩面。一索可連接的牌種較少。實戰還要扣掉已見牌。"
+    id:"overwater-next-draw", topic:3, title:"過水後摸到胡張，下一巡要怎麼解？",
+    scene:"本桌約定放過他家捨牌後，自摸也受過水限制。打出非胡張才能解除，解除後立刻生效。你聽三、六萬，放過上家的三萬，接著自己摸六萬，手裡另有一張可捨、打後仍聽三六萬的白板。",
+    options:["本次不能自摸；打白板後，可接別家打出的三、六萬", "本次不能自摸；打掉六萬後，也可接別家打出的三、六萬", "本次不能自摸；打白板後仍須等到自己再摸牌才能胡"],
+    explanation:"摸到六萬時，過水仍有效。打出白板是捨出非胡張，按題定桌規當下解除。打六萬仍是捨胡張，無法解除。"
   },
   {
-    id:"wait-upgrade", topic:0, title:"有機會改成多面聽，什麼時候值得換？",
-    scene:"你現在單吊白板，未見白板兩張。摸進一張可改成聽三、六萬的牌，但這兩種合計只剩一張未見，而且要打的白板對連莊家有風險。此刻以維持胡牌機會與降低放槍為主。",
-    options:["保留單吊，前提是摸進這張可安全捨出", "直接改聽三、六萬，因為兩面一定更快", "拆掉已完成的面子，重新找更多胡張"], explanation:"先看胡張剩多少，再比要打出去的牌。這次換聽少了一張未見胡張，還得打較危險的白板，兩項都不利。若摸進的牌也危險，要再比較退守選項。"
+    id:"compare-triple-waits", topic:0, title:"同樣三面聽，拆左邊還是右邊？",
+    scene:"這手萬子有重疊順子。只以打後立即聽牌的未見胡張總數排名，下方列出與本題有關的牌河。",
+    hand:"2m 3m 4m 4m 5m 6m 6m 7m 8m 2p 3p 4p 6s 6s 7s 8s 9s",
+    seen:"1m 3m 3m 9m",
+    answer:"4m", explanation:"打四萬聽一、四、七萬，剩 3＋2＋3＝8 張。打六萬聽三、六、九萬，剩 1＋2＋3＝6 張。打二筒或四筒各有 7 張，已比拆六萬多。"
   },
   {
-    id:"chi-seat", topic:1, title:"對家打出五萬，可以吃嗎？",
-    scene:"你手上有三、四萬，對家剛打五萬。你沒有五萬對子，也沒有聽這張牌。",
-    options:["不能吃，等下一次機會", "可以吃成三四五萬", "可以直接喊碰"], explanation:"吃只能接上家的捨牌。對家捨出的五萬不能拿來組順子。"
+    id:"kong-fourth-tile", topic:1, title:"四張六筒都看得見，加槓還會被搶嗎？",
+    scene:"你早先碰了六筒，剛摸到第四張。對家已四副露；五筒除公開的兩張外仍有兩張未見，八筒也有未見張。題定桌規允許搶加槓，對家未過水。只考慮普通胡牌。",
+    options:["可能。對家手握四五筒和一對將眼，就能搶六筒", "不可能。對家手裡沒有六筒，六筒不能是胡張", "不可能。四張六筒已知，只可能搶六筒的刻子"],
+    explanation:"搶的是你剛摸到、準備加槓的那張六筒。對家若有四五筒，拿六筒可補順子；若有七八筒也同理。四張六筒都已知，只能排除對家先握六筒來等將眼或刻子的牌型。"
   },
   {
-    id:"chi-cost", topic:1, title:"吃牌可以直接聽牌，要吃嗎？",
-    scene:"前段巡目，桌面無明顯威脅。吃上家的牌並打牌後可由一進聽變成未見張數充足的兩面聽。門清路線慢一輪以上，本題的目標是提高先胡牌的機會。",
-    options:["吃牌進入兩面聽", "維持門清，放棄這次立即聽牌", "先喊碰，再決定是否吃"], explanation:"在給定目標與局面下，吃牌直接拿到實質速度。若牌局目標改成追求較高台數，門清價值就值得重新比較。"
+    id:"defend-relative-safety", topic:2, title:"兩家四副露，這巡先打哪張？",
+    scene:"你仍兩進聽，這巡優先避開兩家放槍。手裡三張候選牌：北風的另外三張已亮出；二筒剛被下家打過，但對家已摸打換牌；四萬只在對家近期的牌河出現，下家牌河沒有。只考慮普通牌型，兩家都沒有過水。",
+    options:["先打北風，下一巡重看新的捨牌與副露", "先打二筒，保留北風作下一巡安全牌", "先打四萬，因為近期有一家打過"],
+    explanation:"北風的另外三張都亮出，兩家手內都不會有北風，不能用你的北風補對子或刻子。二筒與四萬都只對部分對手有線索；在這桌，較早的捨牌也不保證對方換牌後仍安全。"
   },
   {
-    id:"pong-cost", topic:1, title:"唯一的將眼，這次要碰嗎？",
-    scene:"你有兩張紅中作唯一的將眼。碰完後仍要找新將眼，實際上沒有更早聽牌。此桌紅中刻子另計台，但你目前優先求快。",
-    options:["先不碰，保留將眼", "必碰，因為紅中有台", "碰後五組成形就能直接胡"], explanation:"碰掉將眼會新增組對子的工作。先模擬「碰、打、下一步還缺什麼」，再評估那一台值不值得追。"
+    id:"compare-pinghu-payments", topic:4, title:"連莊桌上，放槍和平胡自摸差多少？",
+    scene:"你是閒家。桌規底 100、每台 20；莊家付款額另加 3 台。路線甲由莊家放槍，手牌符合 2 台平胡。路線乙同一手改成自摸，失去平胡但增加 1 台自摸，三家各按自己的金額付。兩條路線都另有 1 台。這題只比胡成後的總收入。",
+    options:["甲收 220，乙收 480", "甲收 220，乙收 420", "甲收 160，乙收 600"],
+    explanation:"甲連同其他 1 台共有 3 台，只有莊家付，再加 3 台共 220。乙共有 2 台，兩位閒家各付 140，莊家加 3 台付 200，合計 480。"
   },
   {
-    id:"flower", topic:1, title:"補花又摸到花，要怎麼處理？",
-    scene:"本桌使用八張花牌，約定花牌亮出後從牌尾補張。你補第一張花時，又摸到一張花。",
-    options:["再亮出新花，繼續補張", "把第二張花當作一般手牌打出", "留下第二張花當作將眼"], explanation:"花牌亮出後補牌，補到新花就再補。計算一般胡牌結構時要把亮出的花牌排除。"
-  },
-  {
-    id:"kong-risk", topic:1, title:"加槓前，哪個風險要先看？",
-    scene:"你已碰出六筒，如今摸到第四張。本桌允許搶加槓，對家已三副露。",
-    options:["加槓的六筒可能被對手搶槓胡", "加槓的那張只可能被上家吃", "補牌後才需要檢查對手能不能搶槓"], explanation:"允許搶加槓的桌規下，對手可以用你拿來加槓的牌胡。牌局接近尾聲或六筒可能正中對手等待時，先比較加槓的收益和風險。"
-  },
-  {
-    id:"defend-flush", topic:2, title:"對手像在做混一色，先比哪兩項？",
-    scene:"對家碰了東風、吃了兩組萬子，持續捨出筒和索。你離聽牌還遠，想降低放槍風險。",
-    options:["看副露集中在哪一門，再數候選捨牌的可見張數", "只看數字，所有一、九都一樣安全", "優先丟生張字牌，因為字牌不能成順子"], explanation:"牌型方向可能是萬子混一色，萬子和字牌都值得留意。字牌可作刻子或將眼，不能成順子仍可能放槍。也要檢查其他兩家的威脅。"
-  },
-  {
-    id:"defend-copy", topic:2, title:"對手打過這張，現在還安全嗎？",
-    scene:"某家前段打過五萬，之後摸打多輪，現在已副露三組。你手上剛好有一張五萬。",
-    options:["把它當成舊線索，重新看對手近期的副露和捨牌", "同一人打過的牌整局都不可能胡", "只要間隔三巡，五萬就必定危險"], explanation:"牌型可在後續摸打或副露後改變。台灣十六張的過水要依桌規判定，不能把對手早先的捨牌當作絕對安全。"
-  },
-  {
-    id:"defend-dealer", topic:2, title:"連莊家三副露，你離聽牌還遠，怎麼打？",
-    scene:"本桌連莊會增加相關支付。你至少還要兩次有效進張，手中有一張風險較低的牌，另一張生張字牌可能對莊家有用。",
-    options:["先打風險較低的牌，再看摸牌是否值得轉攻", "先丟生張字牌，保住目前所有搭子", "只要還有和牌機會，每巡都要選效率最高的捨牌"], explanation:"連莊提高對莊放槍的代價，三副露也是速度訊號。你的手還遠，此巡先降風險，再依新進張與其他家的牌河調整。"
-  },
-  {
-    id:"count-defend", topic:2, title:"哪張字牌可排除一般胡牌？",
-    scene:"你同時有一張東風和一張白板。其餘三張東風已全部在桌上可見，白板除此之外都未見。本題只考慮一般牌型。",
-    options:["東風", "白板", "兩張都無法排除"], explanation:"對手手裡沒有其他東風，因此拿你的一張東風無法組對子或刻子。白板未見，仍可能被用於單吊或對碰。"
-  },
-  {
-    id:"push-ready", topic:2, title:"好形已聽，還需要一律退守嗎？",
-    scene:"中段，自己兩面聽且仍有多張未見，待打牌的風險較低。只有一家剛副露兩組，其他牌河平靜。",
-    options:["可先打低風險牌保留聽牌，下一巡再評估", "只要對手有兩副露就一律拆聽", "已聽牌就可以一路打任何生張"], explanation:"好形聽牌和低風險捨牌支持繼續進攻。後續若剩餘胡張大減、別家逼近聽牌或必須打高風險牌，就要更新判斷。"
-  },
-  {
-    id:"defend-two", topic:2, title:"兩家都很快，先用哪張安全牌？",
-    scene:"尾巡，你沒有聽牌，目標是避免放槍。兩個候選捨牌中，甲對兩家威脅都低，乙對其中一家風險低、對另一家風險高。其餘條件相同。",
-    options:["先打甲，同時降低對兩家的風險", "先打乙，只考慮副露最多的那家", "先打乙，把甲留到下一巡再用"], explanation:"多家有威脅時要按人評估同一張牌。一張牌對甲家相對安全，不能推出它對乙家也安全。尾巡沒有聽牌時，先降低當巡對各家的風險。"
-  },
-  {
-    id:"five-melds", topic:3, title:"副露已有兩組，手裡要補成什麼？",
-    scene:"你已吃一組、碰一組，沒有槓。一般胡牌結構還需要手裡有幾組面子和幾對將眼？",
-    options:["三組面子加一對將眼", "兩組面子加一對將眼", "三組面子加兩對將眼"], explanation:"台灣十六張的一般胡牌是五組加一對。手中完成三組加一對，加上桌面兩組才完整。"
-  },
-  {
-    id:"pass", topic:3, title:"可胡沒胡，下家再打還能胡嗎？",
-    scene:"本題桌規約定：過水後，要先打出一張非胡牌，或以非胡牌完成暗槓或加槓，才解除。你放過一張可胡的三萬，尚未解除過水，下一家打出你也在聽的六萬。",
-    options:["這次不能胡", "可以，因為改成六萬", "可以，因為放槍者換人了"], explanation:"這桌的限制沒有因胡牌牌種或出牌者改變而解除。上桌前先問清楚過水的適用範圍、自摸是否也受限，以及解除條件。"
-  },
-  {
-    id:"count-kong", topic:3, title:"有一組槓，胡牌時共幾張？",
-    scene:"一般胡牌形，恰好有一組槓。把手牌和亮出的面子一起算，不計花牌。",
-    options:["十八張實體牌", "十七張實體牌", "十六張實體牌"], explanation:"五組面子加一對是十七張結構牌。槓用四張實體牌構成一組，因此實際多一張，共十八張。"
-  },
-  {
-    id:"wait-pair", topic:3, title:"這手牌聽哪張？",
-    scene:"門清十六張，五組面子已成形。從三個選項找出能完成一般胡牌結構的牌。",
-    hand:"1m 2m 3m 4m 5m 6m 3p 4p 5p 6s 7s 8s B B B N",
-    options:["北風", "白板", "九索"], explanation:"五組面子都已完成，補北風才能讓原本單張的北風變成將眼。白板已是刻子。"
-  },
-  {
-    id:"double-win", topic:3, title:"兩家同時喊胡，先看哪條桌規？",
-    scene:"兩家都符合胡牌資格，等的是同一張捨牌，也都在有效時間內喊胡。",
-    options:["採攔胡還是一炮多響", "打花時要從牌尾哪邊補", "門清自摸算幾台"], explanation:"攔胡桌依事先約定的順位裁定，採一炮多響的桌可能讓兩家都胡。放槍怎麼結算也要先講好。"
-  },
-  {
-    id:"declared-ready", topic:3, title:"已經報地聽，摸到改良牌能換嗎？",
-    scene:"本桌明訂有效宣告地聽後封手，不能換牌。你已合法報地聽，下一次摸進能改為更好聽口的牌，但它不是目前的胡張。",
-    options:["照封手約定，打回摸進的牌", "改聽，只要聽牌種類變多就可以", "可以換牌，只要仍然有聽牌"], explanation:"依本題桌規，有效報聽後不能換牌。這個限制取決於有效宣告及桌上約定，平常進入聽牌要不要報、能不能改聽，開局前談清楚。"
-  },
-  {
-    id:"ping", topic:4, title:"五組順子，自摸一定有平胡台嗎？",
-    scene:"此桌約定平胡需胡他家捨牌、兩面聽、無花無字，並由五組順子及一對數牌組成。你的手符合其餘條件，但胡牌方式是自摸。",
-    options:["可自摸胡牌，依此桌不計平胡台", "仍計平胡台，因為有五組順子", "因為沒有平胡台，所以不能胡"], explanation:"依題示桌規，自摸不計平胡台。你仍然可以胡，其他台數依桌規結算。"
-  },
-  {
-    id:"pay-zimo", topic:4, title:"這手自摸，總共收多少分？",
-    scene:"練習桌底 100 分、每台 20 分。總台數已算好是 3 台，三家各付相同金額，沒有其他加減。",
-    options:["480 分", "160 分", "360 分"], explanation:"每家付 100＋20×3＝160 分。三家各付一次，胡牌者總共收 480 分。"
-  },
-  {
-    id:"pay-dealer", topic:4, title:"同一手自摸，莊家和閒家付多少？",
-    scene:"你是閒家。練習桌底 100 分、每台 20 分，你的自摸已含在基本 2 台內。這桌約定莊家另外加付 3 台，其餘兩家各付基本台。",
-    options:["莊家 200 分，另兩家各 140 分", "三家各 200 分", "莊家 160 分，另兩家各 140 分"], explanation:"莊家付 100＋20×(2＋3)＝200 分，另兩家各付 100＋20×2＝140 分。先按付款對象分開算，就不會把莊家加台套到所有人。"
-  },
-  {
-    id:"dealer-repeat", topic:4, title:"流局後，還是原莊家坐莊嗎？",
-    scene:"本桌開局約定莊家胡牌或流局都連莊。莊家這局沒聽，但牌牆打到流局。",
-    options:["照本桌約定由原莊家連莊", "只要流局一定換莊", "一律照莊家是否聽牌決定"], explanation:"這桌以流局為連莊條件，沒有加上莊家必須聽牌的要求。開打前也應確認連莊與拉莊怎麼加台。"
-  },
-  {
-    id:"value-speed", topic:4, title:"保留清一色，還是先用混一色聽牌？",
-    scene:"尾巡只剩一次自摸機會。保留字牌可立即聽混一色，還有多張未見胡張。拆字牌追清一色至少還需要兩次自己的摸牌，對手也沒有可吃碰的進張。目標是這局胡牌。",
-    options:["保留混一色的聽牌", "拆字牌追清一色", "先把成形面子拆掉，保留兩條路"], explanation:"剩餘巡數直接限制能做到的牌型。混一色已聽，仍可等自摸或別家打出胡張。追清一色所需的摸牌次數已超過題示機會。"
+    id:"intercept-after-overwater", topic:3, title:"攔胡時，離放槍者最近的人一定先胡嗎？",
+    scene:"座位依摸牌順序為東、南、西、北。約定有多位合法胡牌者時，從放槍者的下家起取最先一位；過水須捨出非胡張才能解除。東打六筒，南、西、北都等六筒。南仍過水，西剛打過非胡張解除過水，北從未過水。",
+    options:["西家優先", "南家優先", "西、北兩家都胡"],
+    explanation:"先排除過水仍有效的南家，再按放槍者東家的下家起順序比較合法胡牌者。西在北前，所以本桌由西家胡。"
   }
 ];
-const questions = [...advancedQuestions, ...basicQuestions];
-const advancedIds = new Set(advancedQuestions.map(card => card.id));
 const rules = [
   ["十六張與一般胡牌", "四人十六張，莊家起手十七張先打。一般胡牌要五組面子加一對將眼，已吃、碰、槓的面子照算。花牌獨立計算，槓多一張實體牌。嚦咕嚦咕等特殊牌型要先確認桌規。"],
   ["吃、碰、槓的取捨", "吃只取上家的捨牌。吃碰之前先想完成後要打哪張、距離聽牌差幾步、是否拆掉唯一將眼。碰槓、胡牌衝突與吃牌換張依桌規處理。"],
@@ -366,8 +353,7 @@ const state = {reviews:{}, mistakes:{}, correct:0, total:0, today:0, day:""};
 const $ = id => document.getElementById(id);
 const names = {"m":"萬", "p":"筒", "s":"索", E:"東風", S:"南風", W:"西風", N:"北風", R:"紅中", G:"青發", B:"白板"};
 const digits = "一二三四五六七八九";
-let mode = "board";
-let practiceMode = null;
+let mode = "quiz";
 let queue = [];
 let position = 0;
 
@@ -438,99 +424,103 @@ function button(label, className, handler) {
   return node;
 }
 
-function tileRow(codes, interactive, onPick, drawn = false) {
-  const hand = el("div", "tiles");
-  for (const [index, code] of codes.entries()) {
-    const suit = ({m:"man", p:"dot", s:"bamboo"})[code[1]] || ("RGB".includes(code) ? "dragon" : "wind");
-    const tile = el(interactive ? "button" : "span", "tile " + suit);
-    if (drawn && index === codes.length - 1) tile.classList.add("drawn");
-    const name = tileName(code);
-    tile.append(el("span", "", name[0]), el("small", "", name[1]));
-    if (interactive) {
-      tile.type = "button";
-      tile.dataset.value = code;
-      tile.setAttribute("aria-label", "打" + name);
-      tile.addEventListener("click", () => onPick(code, tile));
-    }
-    hand.append(tile);
+const dotLayouts = [
+  [4], [1,7], [0,4,8], [0,2,6,8], [0,2,4,6,8],
+  [0,2,3,5,6,8], [0,2,3,4,5,6,8], [0,2,3,5,6,8,9,11], [0,1,2,3,4,5,6,7,8]
+];
+const reedLayouts = [
+  [], [1,7], [1,6,8], [0,2,6,8], [0,2,4,6,8],
+  [0,1,2,6,7,8], [1,3,4,5,6,7,8], [0,2,3,5,6,8,9,11], [0,1,2,3,4,5,6,7,8]
+];
+
+function tileFace(code) {
+  const rank = Number(code[0]);
+  const suit = code[1];
+  if (code === "1s") {
+    const bird = el("span", "bird");
+    bird.append(el("span", "bird-tail"), el("span", "bird-body"), el("span", "bird-head"));
+    return bird;
   }
-  return hand;
+  if (suit === "p" || suit === "s") {
+    const isDot = suit === "p";
+    const pattern = el("span", "pattern");
+    const layout = (isDot ? dotLayouts : reedLayouts)[rank - 1];
+    const rows = rank === 8 ? [13,38,62,87] : [17,50,83];
+    for (const slot of layout) {
+      const row = Math.floor(slot / 3);
+      const column = slot % 3;
+      const red = (rank === 3 && isDot && slot === 4) ||
+        (rank === 5 && slot === 4) || (rank === 7 && (isDot ? slot === 4 : row === 0)) ||
+        (rank === 9 && (isDot ? row === 0 : row === 1));
+      const mark = el("span", "mark " + (isDot ? "pip" : "reed"));
+      if (red) mark.classList.add("red");
+      else if (isDot && (rank >= 4 || slot === 0 || slot === 7)) mark.classList.add("navy");
+      mark.setAttribute("style", "--x:" + [17,50,83][column] + "%;--y:" + rows[row] + "%");
+      pattern.append(mark);
+    }
+    return pattern;
+  }
+  const name = tileName(code);
+  const art = el("span", "tile-art", code === "B" ? "" : name[0]);
+  if (suit === "m") art.append(el("small", "", "萬"));
+  return art;
+}
+
+function tileFor(code, onPick) {
+  const suit = ({m:"man", p:"dot", s:"bamboo"})[code[1]] || ({R:"red", G:"green", B:"white"})[code] || "wind";
+  const tile = el(onPick ? "button" : "span", "tile " + suit);
+  if (code === "1p") tile.classList.add("one");
+  if (code === "8s") tile.classList.add("eight");
+  const name = tileName(code);
+  const face = tileFace(code);
+  face.setAttribute("aria-hidden", "true");
+  tile.append(face);
+  if (onPick) {
+    tile.type = "button";
+    tile.dataset.value = code;
+    tile.setAttribute("aria-label", "打" + name);
+    tile.addEventListener("click", () => onPick(code, tile));
+  } else {
+    tile.setAttribute("role", "img");
+    tile.setAttribute("aria-label", name);
+  }
+  return tile;
 }
 
 function handFor(question, interactive, onPick) {
   const deck = el("div", "table");
-  function addRow(label, contents) {
-    const row = el("div", "board-row");
-    row.append(el("p", "", label), contents);
-    deck.append(row);
+  const hand = el("div", "tiles");
+  const codes = question.hand.split(" ");
+  deck.append(el("p", "", interactive ? "選一張捨牌" : "手牌 ・ " + codes.length + " 張"), hand);
+  for (const [index, code] of codes.entries()) {
+    const tile = tileFor(code, interactive ? onPick : null);
+    if (question.drawn && index === codes.length - 1) tile.classList.add("drawn");
+    hand.append(tile);
   }
-  if (question.melds) {
-    const groups = el("div", "tiles melds");
-    for (const group of question.melds) groups.append(tileRow(group.split(" ")));
-    addRow("自己已亮出的面子", groups);
-  }
-  if (question.seen) addRow("其他已見牌", tileRow(question.seen.split(" ")));
-  if (question.hand) {
-    const codes = question.hand.split(" ");
-    addRow(interactive ? "選一張捨牌" : "手牌 ・ " + codes.length + " 張",
-      tileRow(codes, interactive, onPick, question.drawn));
+  if (question.seen) {
+    const river = el("div", "river");
+    const tiles = el("div", "tiles");
+    tiles.append(...question.seen.split(" ").map(code => tileFor(code)));
+    river.append(el("p", "", "牌河已見牌"), tiles);
+    deck.append(river);
   }
   return deck;
 }
 
-function comparisonFor(card, picked) {
-  const table = el("table", "comparison");
-  const header = el("thead");
-  const labels = el("tr");
-  for (const label of ["打出", "胡張與各自未見數", "合計"]) {
-    const cell = el("th", "", label);
-    cell.scope = "col";
-    labels.append(cell);
-  }
-  header.append(labels);
-  const rows = el("tbody");
-  for (const {discard, waits, total} of compareDiscards(card)) {
-    const row = el("tr", discard === picked ? "picked" : "");
-    const label = el("th", discard === card.answer ? "best" : "", tileName(discard));
-    label.scope = "row";
-    const detail = waits.map(({tile, unseen}) => tileName(tile) + " ×" + unseen).join("、");
-    row.append(label, el("td", "", detail || "未聽"), el("td", "", String(total)));
-    rows.append(row);
-  }
-  table.append(el("caption", "", "逐張比較"), header, rows);
-  return table;
-}
-
-function showResult(panel, card, prefix, missed = false, picked) {
+function showResult(panel, card, prefix, missed = false) {
   panel.classList.toggle("miss", missed);
   panel.replaceChildren(el("strong", "", prefix), el("p", "", card.explanation));
-  if (card.melds && card.answer) panel.append(comparisonFor(card, picked));
-  if (card.change) {
-    const change = el("p");
-    change.append(el("strong", "", "換個條件 "), document.createTextNode(card.change));
-    panel.append(change);
-  }
-  if (card.deal) {
-    const open = button("進牌桌驗證", "btn", () => {
-      setMode("board");
-      $("board").dispatchEvent(new CustomEvent("study", {detail:card.deal}));
-    });
-    panel.append(open);
-  }
 }
 
 function resetQueue() {
   const filter = $("topic").value;
-  const difficulty = $("difficulty").value;
-  const filtered = questions.filter(card =>
-    (filter === "" || card.topic === Number(filter)) &&
-    (difficulty === "all" || advancedIds.has(card.id) === (difficulty === "advanced")));
+  const filtered = questions.filter(card => filter === "" || card.topic === Number(filter));
   if (mode === "errors") {
     queue = filtered.filter(card => state.mistakes[card.id]);
   } else if (mode === "flash" && $("scope").value === "due") {
     queue = filtered.filter(isDue);
   } else {
-    queue = filtered;
+    queue = mode === "quiz" ? shuffle(filtered) : filtered;
   }
   position = 0;
   renderCard();
@@ -547,8 +537,7 @@ function renderCard(focus = false) {
   const card = queue[position];
   if (!card) {
     const title = el("h2", "", queue.length ? "這輪練完了" :
-      mode === "errors" ? "這個範圍目前沒有錯題" :
-      mode === "flash" ? "這個範圍目前沒有待複習卡" : "這個範圍目前沒有題目");
+      mode === "errors" ? "這個範圍目前沒有錯題" : "這個範圍目前沒有待複習卡");
     host.append(title);
     const controls = el("div", "actions");
     controls.append(button(mode === "errors" ? "回實戰題" : "重新選題", "btn primary",
@@ -559,29 +548,15 @@ function renderCard(focus = false) {
         resetQueue();
       }));
     }
-    if (!queue.length && ($("difficulty").value !== "all" || $("topic").value !== "")) {
-      controls.append(button("清除難度與主題篩選", "btn", () => {
-        $("difficulty").value = "all";
-        $("topic").value = "";
-        resetQueue();
-      }));
-    }
     host.append(controls);
     if (focus) controls.firstElementChild.focus();
     return;
   }
   const meta = el("div", "meta");
-  meta.append(el("strong", "", (advancedIds.has(card.id) ? "進階" : "簡單") + " · " + topics[card.topic]),
-    el("span", "", "第 " + (position + 1) + " / " + queue.length + " 題"));
+  meta.append(el("strong", "", topics[card.topic]), el("span", "", "第 " + (position + 1) + " / " + queue.length + " 題"));
   const heading = el("h2", "", card.title);
   heading.tabIndex = -1;
   host.append(meta, heading, el("p", "scene", card.scene));
-  if (card.deal) {
-    const game = Table.opening(card.deal).at(-1);
-    const deck = el("div", "felt example");
-    deck.append(...BoardView.example(game));
-    host.append(deck);
-  }
   const result = el("div");
   result.setAttribute("aria-live", "polite");
   const actions = el("div", "actions");
@@ -606,12 +581,12 @@ function renderCard(focus = false) {
     }
     if (!correct) picked.classList.add("wrong");
     result.classList.add("result");
-    showResult(result, card, (correct ? "答對了： " : "建議答案： ") + answerLabel, !correct, value);
+    showResult(result, card, (correct ? "答對了： " : "建議答案： ") + answerLabel, !correct);
     actions.replaceChildren(button("下一題", "btn primary", moveNext));
     actions.firstElementChild.focus();
   }
 
-  if (card.hand || card.seen) host.append(handFor(card, mode !== "flash" && Boolean(card.answer), choose));
+  if (card.hand) host.append(handFor(card, mode !== "flash" && Boolean(card.answer), choose));
   if (mode === "flash") {
     actions.append(button("翻面看解答", "btn primary", () => {
       result.classList.add("result");
@@ -662,17 +637,14 @@ function setMode(next) {
   for (const tab of document.querySelectorAll("[data-mode]")) {
     tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
   }
-  $("board").hidden = mode !== "board";
-  $("practice").hidden = mode === "rules" || mode === "board";
-  $("stats").hidden = $("practice").hidden;
+  const practice = mode !== "rules" && mode !== "game";
+  $("practice").hidden = !practice;
+  $("stats").hidden = !practice;
+  $("game").hidden = mode !== "game";
   $("rules").hidden = mode !== "rules";
   $("dueLabel").hidden = mode !== "flash";
-  if (mode === "board") return;
   if (mode === "rules") renderRules();
-  else if (mode !== practiceMode) {
-    practiceMode = mode;
-    resetQueue();
-  }
+  else if (practice) resetQueue();
 }
 
 topics.forEach((topic, index) => $("topic").add(new Option(topic, index)));
@@ -680,12 +652,12 @@ for (const tab of document.querySelectorAll("[data-mode]")) {
   tab.addEventListener("click", () => setMode(tab.dataset.mode));
 }
 $("topic").addEventListener("change", resetQueue);
-$("difficulty").addEventListener("change", resetQueue);
 $("scope").addEventListener("change", resetQueue);
 $("search").addEventListener("input", renderRules);
 $("dueLabel").hidden = true;
 renderStats();
+resetQueue();
 </script>
-<script src="./desk.js"></script>
+<script src="online/app/game.js" defer></script>
 </body>
 </html>

@@ -134,7 +134,7 @@ function createServer() {
         const token = randomBytes(24).toString("base64url");
         room.seats[seat] = {name, token};
         if (!code && data.solo === true) {
-          room.seats.splice(1, 3, ...computerSeats());
+          room.seats.splice(1, 3, ...computerSeats(name));
           room.game.start();
         }
         room.touched = Date.now();
