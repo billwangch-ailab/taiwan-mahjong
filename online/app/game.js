@@ -30,6 +30,7 @@
   let autoTimer = null;
   let autoStep = -1;
   let lastAudioState = null;
+  let settlementClosedRound = -1;
 
   // Audio & difficulty preferences (pure client-side Web Audio + Web Speech)
   const audioKey = "mahjong-audio-v1";
@@ -587,8 +588,12 @@
     badge.append(el("span", "seat-wind", wind));
     const meta = el("span", "seat-meta");
     meta.append(el("span", "seat-name", playerName(seat)));
-    if (seat === state.dealer) meta.append(el("span", "dealer-tag", "莊"));
+    if (seat === state.dealer) {
+      const streak = state.streak || 0;
+      meta.append(el("span", "dealer-tag", streak > 0 ? "連" + streak : "莊"));
+    }
     if (own && tingActive) meta.append(el("span", "ting-tag", "聽"));
+    if (Array.isArray(state.scores) && own) meta.append(el("span", "seat-score", String(state.scores[seat])));
     if (!own) meta.append(el("span", "seat-count", player.count + "張"));
     badge.append(meta);
     return badge;
@@ -716,7 +721,8 @@
     const center = el("div", "table-center");
     const compass = el("div", "table-compass");
     const core = el("div", "compass-core");
-    core.append(el("span", "compass-round", "第 " + state.round + " 局"), el("span", "compass-rem", "餘 " + state.remaining + " 張"));
+    const rw = seatNames[(state.roundWind || 0) % 4];
+    core.append(el("span", "compass-round", rw + "風・第 " + state.round + " 局"), el("span", "compass-rem", "餘 " + state.remaining + " 張"));
     compass.append(core);
     const directions = ["bottom", "right", "top", "left"];
     for (const [offset, direction] of directions.entries()) {
@@ -801,13 +807,21 @@
         }));
       }
     }
-    if (state.phase === "finished" && state.host === state.you) {
-      actions.append(button("再開一局", "btn primary", () => act("start")));
+    if (state.phase === "finished") {
+      if (settlementClosedRound === state.round) {
+        actions.append(button("查看結算", "btn", () => {
+          settlementClosedRound = -1;
+          render();
+        }));
+      }
+      if (state.host === state.you) {
+        actions.append(button("再開一局", "btn primary", () => act("start")));
+      }
     }
     if (actions.children.length) statusRow.append(actions);
     own.append(statusRow);
 
-    if (state.winningHand) own.append(tileStrip(state.winningHand, "winning-hand"));
+    if (state.winningHand && settlementClosedRound === state.round) own.append(tileStrip(state.winningHand, "winning-hand"));
     const tray = el("div", "hand-tray" + (tingActive ? " ting-locked" : ""));
     const allowPick = canDiscard && (!tingActive || hasHu);
     const onDiscard = allowPick ? code => {
@@ -843,9 +857,95 @@
     table.append(own);
 
     surface.append(table);
+    if (state.phase === "finished" && settlementClosedRound !== state.round) {
+      surface.append(renderSettlement());
+    }
     board.replaceChildren(surface);
     tick();
     scheduleAuto(openMeldsCount, hasHu);
+  }
+
+  function renderSettlement() {
+    const overlay = el("div", "settlement-overlay");
+    const card = el("div", "settlement-card");
+    const {result, settlement} = state;
+    const isDraw = result?.kind === "draw";
+    const head = el("div", "settlement-head");
+    const titleText = isDraw ? "流局" :
+      result.kind === "self" ? "自摸！" : result.kind === "rob" ? "搶槓胡！" : "胡牌！";
+    const subText = isDraw
+      ? "牌牆已用完 ・ 莊家連莊"
+      : playerName(result.winner) + " 胡 " + tileName(result.tile) +
+        (result.from !== undefined ? "（放槍：" + playerName(result.from) + "）" : "（三家各付）");
+    head.append(el("h3", "", titleText), el("span", "settlement-sub", subText));
+    card.append(head);
+
+    if (!isDraw && result?.winner !== undefined) {
+      const winnerPlayer = state.players[result.winner];
+      const tilesBox = el("div", "settlement-tiles");
+      for (const meld of winnerPlayer.melds) tilesBox.append(tileStrip(meld.tiles));
+      if (state.winningHand) {
+        const handStrip = tileStrip(state.winningHand);
+        let marked = false;
+        for (const node of [...handStrip.children].reverse()) {
+          if (!marked && node.getAttribute("aria-label") === tileName(result.tile)) {
+            node.classList.add("win-tile");
+            marked = true;
+          }
+        }
+        tilesBox.append(handStrip);
+      }
+      if (winnerPlayer.flowers.length) tilesBox.append(tileStrip(winnerPlayer.flowers));
+      card.append(tilesBox);
+    }
+
+    if (settlement) {
+      const tags = el("div", "tai-tags");
+      for (const item of settlement.items) {
+        const tag = el("span", "tai-tag");
+        tag.append(document.createTextNode(item.label + " "));
+        if (item.tai > 0) tag.append(el("strong", "", "+" + item.tai + "台"));
+        tags.append(tag);
+      }
+      card.append(tags);
+      if (!isDraw) {
+        const sum = el("div", "tai-summary");
+        sum.append(
+          el("span", "", "共 " + settlement.totalTai + " 台（底 " + settlement.base + " ・ 每台 " + settlement.perTai + "）"),
+          settlement.dealerNote ? el("small", "", settlement.dealerNote) : el("small", "", "")
+        );
+        card.append(sum);
+      }
+      const grid = el("div", "score-grid");
+      for (let s = 0; s < 4; s++) {
+        const delta = settlement.deltas[s] || 0;
+        const total = settlement.scores[s] ?? 2000;
+        const wind = seatNames[(s - state.dealer + 4) % 4];
+        const cell = el("div", "score-cell" + (delta > 0 ? " winner" : delta < 0 ? " loser" : ""));
+        cell.append(
+          el("span", "", wind + " ・ " + playerName(s) + (s === state.dealer ? "（莊）" : "")),
+          el("div", "delta" + (delta > 0 ? " pos" : delta < 0 ? " neg" : ""), (delta > 0 ? "+" : "") + delta),
+          el("div", "total", "積分 " + total)
+        );
+        grid.append(cell);
+      }
+      card.append(grid);
+    }
+
+    const footer = el("div", "settlement-actions");
+    footer.append(button("看牌桌", "btn", () => {
+      settlementClosedRound = state.round;
+      render();
+    }));
+    if (state.host === state.you) {
+      footer.append(button("再開一局", "btn primary", () => {
+        settlementClosedRound = -1;
+        act("start");
+      }));
+    }
+    card.append(footer);
+    overlay.append(card);
+    return overlay;
   }
 
   function tick() {

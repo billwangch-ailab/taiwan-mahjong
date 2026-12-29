@@ -257,6 +257,7 @@
   .seat-name{overflow:hidden;text-overflow:ellipsis;max-width:86px}
   .dealer-tag{display:inline-grid;place-items:center;padding:1px 4px;border-radius:4px;background:#c8252c;color:#fff6dc;font-size:10px;font-weight:800;line-height:1.2}
   .seat-count{font-size:10px;font-weight:650;color:#c7e2d7;background:#ffffff14;padding:1px 5px;border-radius:999px;font-variant-numeric:tabular-nums}
+  .seat-score{font-size:10px;font-weight:750;color:#f7dc97;background:#f7dc971c;padding:1px 5px;border-radius:999px;font-variant-numeric:tabular-nums}
   /* Opponent Standing 3D Concealed Walls */
   .opp-wall{display:flex;align-items:center;justify-content:center;flex:none}
   .opp-wall.horizontal{gap:1px;padding:3px 5px;border-radius:6px;background:#051e1645;box-shadow:inset 0 1px 4px #03171180;min-height:34px}
@@ -381,6 +382,51 @@
   }
   .game-hand .tile.drawn{margin-left:8px;outline:2px solid var(--gold);outline-offset:2px;box-shadow:0 0 14px #f6cf7785,0 5px 9px #031711b0}
   .winning-hand{justify-content:center;margin-bottom:6px;padding:8px;border-radius:10px;background:#0a352899;border:1px solid #f6cf7755}
+  /* ShenLaiYe Round Settlement Overlay */
+  .settlement-overlay{
+    position:absolute;inset:0;z-index:20;display:grid;place-items:center;padding:12px;
+    background:#041610b8;backdrop-filter:blur(3px);overflow:auto;
+  }
+  .settlement-card{
+    width:min(100%,640px);border-radius:14px;padding:16px 18px;color:#faf4e4;
+    background:linear-gradient(165deg,#174e3c 0%,#0d3226 65%,#082119 100%);
+    border:2px solid #d9b56c;box-shadow:0 16px 36px #02110cc9,inset 0 1px 0 #fff1c240;
+    display:grid;gap:10px;
+  }
+  .settlement-head{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:6px 12px;border-bottom:1px solid #e6d19a38;padding-bottom:8px}
+  .settlement-head h3{font-size:22px;color:#ffe08a;text-shadow:0 2px 6px #03151099}
+  .settlement-sub{font-size:13px;color:#d6ebe2}
+  .settlement-tiles{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:6px;padding:8px;border-radius:10px;background:#062118a6;border:1px solid #d9b56c33}
+  .settlement-tiles .tile{--tile-width:32px;--tile-height:46px;--tile-depth:6px;--tile-crown:5px}
+  .settlement-tiles .tile.win-tile{outline:2px solid #ffd870;outline-offset:1px;box-shadow:0 0 12px #ffd87099}
+  .tai-tags{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+  .tai-tag{
+    display:inline-flex;align-items:center;gap:4px;padding:3px 9px;border-radius:999px;font-size:13px;font-weight:750;
+    background:#0c3a2b;border:1px solid #e6c67a75;color:#fff4d2;
+  }
+  .tai-tag strong{color:#ffd870}
+  .tai-summary{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;font-size:14px;font-weight:800;color:#ffe49b;padding:4px 2px}
+  .tai-summary small{font-size:12px;font-weight:600;color:#c9e2d7}
+  .score-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .score-cell{
+    padding:8px 6px;border-radius:9px;text-align:center;
+    background:#06211899;border:1px solid #d9b56c30;display:grid;gap:2px;
+  }
+  .score-cell.winner{border-color:#ffd870;background:#164b38b8}
+  .score-cell.loser{border-color:#e0686870;background:#3a171785}
+  .score-cell span{font-size:12px;color:#d2e6dd;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .score-cell .delta{font-size:15px;font-weight:900;font-variant-numeric:tabular-nums}
+  .score-cell .delta.pos{color:#7ef2b0}
+  .score-cell .delta.neg{color:#ff9494}
+  .score-cell .total{font-size:12px;font-weight:700;color:#f7dc97;font-variant-numeric:tabular-nums}
+  .settlement-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+  .settlement-actions .btn{min-height:36px;padding:5px 14px;border-radius:999px;font-weight:800;background:#0d3b2d;color:#e6f4ee;border-color:#6aa38b}
+  .settlement-actions .btn.primary{background:linear-gradient(180deg,#e63940,#b31820);color:#fff9ec;border-color:#ff9c9e}
+  @media(max-width:620px){
+    .score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    .settlement-card{padding:12px}
+    .settlement-tiles .tile{--tile-width:25px;--tile-height:36px;--tile-depth:4px;--tile-crown:3px}
+  }
   .game-help{margin-top:12px;font-size:13px;color:var(--muted)}
   @media(max-width:860px){
     .four-way{grid-template-columns:98px minmax(0,1fr) 98px;gap:6px}
@@ -605,7 +651,7 @@
       </div>
       <div id="game-board"></div>
     </div>
-    <p class="game-help" id="game-help" hidden>十六張，含花牌。一般五組面子加一對即可胡牌；可搶加槓。一炮一響，胡優先於碰槓，吃只接上家；同順位由離出牌者較近者優先。放棄只限當次出牌，本版不計台。</p>
+    <p class="game-help" id="game-help" hidden>十六張，含花牌。底 100・每台 20，支援門清自摸、平胡、碰碰胡、混／清一色、大小三元、大小四喜、正花花槓、搶槓胡與莊家連莊拉莊加台。</p>
     <dialog id="install-dialog" class="install-dialog" aria-labelledby="install-title">
       <h3 id="install-title">加入主畫面，變身全螢幕 APP</h3>
       <p id="install-desc">依照以下步驟即可在手機桌面建立「牌桌筆記」紅中圖示，點開即為無網址列全螢幕牌桌：</p>

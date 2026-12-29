@@ -56,22 +56,233 @@ function canHu(hand, openMelds) {
   });
 }
 
+const windTiles = ["E", "S", "W", "N"];
+const windLabels = ["東", "南", "西", "北"];
+const dragonInfo = {R: "紅中", G: "青發", B: "白板"};
+const baseScore = 100;
+const perTaiScore = 20;
+
+function decompositions(hand, needMelds) {
+  const amounts = Array(34).fill(0);
+  for (const tile of hand) amounts[tileIndex.get(tile)]++;
+  const results = [];
+
+  function findMelds(start, acc) {
+    if (acc.length === needMelds) {
+      if (amounts.every(a => a === 0)) results.push(acc.slice());
+      return;
+    }
+    let first = start;
+    while (first < 34 && amounts[first] === 0) first++;
+    if (first === 34) return;
+    if (amounts[first] >= 3) {
+      amounts[first] -= 3;
+      acc.push({kind: "triplet", tiles: [tiles[first], tiles[first], tiles[first]], concealed: true});
+      findMelds(first, acc);
+      acc.pop();
+      amounts[first] += 3;
+    }
+    if (first < 27 && first % 9 < 7 && amounts[first + 1] && amounts[first + 2]) {
+      amounts[first]--; amounts[first + 1]--; amounts[first + 2]--;
+      acc.push({kind: "seq", tiles: [tiles[first], tiles[first + 1], tiles[first + 2]], concealed: true});
+      findMelds(first, acc);
+      acc.pop();
+      amounts[first]++; amounts[first + 1]++; amounts[first + 2]++;
+    }
+  }
+
+  const full = [];
+  for (let i = 0; i < 34; i++) {
+    if (amounts[i] < 2) continue;
+    amounts[i] -= 2;
+    results.length = 0;
+    findMelds(0, []);
+    for (const melds of results) full.push({pair: tiles[i], melds});
+    amounts[i] += 2;
+  }
+  return full;
+}
+
+function scoreWin(game, winner, kind, winTile, from) {
+  const player = game.players[winner];
+  const concealedHand = kind === "self" ? [...player.hand] : [...player.hand, winTile];
+  const beforeWinHand = [...concealedHand];
+  beforeWinHand.splice(beforeWinHand.indexOf(winTile), 1);
+  const openMelds = player.melds.map(m => ({
+    kind: m.kind === "chi" ? "seq" : "triplet",
+    tiles: m.tiles,
+    concealed: m.kind === "closed",
+    rawKind: m.kind
+  }));
+  const seatWindIdx = (winner - game.dealer + 4) % 4;
+  const roundWindIdx = (game.roundWind ?? 0) % 4;
+  const isMenqing = player.melds.every(m => m.kind === "closed");
+  const allExposed = player.melds.filter(m => m.kind !== "closed").length === 5;
+  const waitCount = tiles.filter(t => canHu([...beforeWinHand, t], player.melds.length)).length;
+  const allTileList = [...concealedHand, ...player.melds.flatMap(m => m.tiles)];
+  const suits = new Set(allTileList.filter(t => t.length === 2).map(t => t[1]));
+  const hasHonors = allTileList.some(t => t.length === 1);
+  const hasSeasons = ["F1", "F2", "F3", "F4"].every(f => player.flowers.includes(f));
+  const hasGentlemen = ["F5", "F6", "F7", "F8"].every(f => player.flowers.includes(f));
+  const ownFlowers = [`F${seatWindIdx + 1}`, `F${seatWindIdx + 5}`];
+
+  const decomps = decompositions(concealedHand, 5 - player.melds.length);
+  let best = null;
+
+  for (const dec of decomps.length ? decomps : [{pair: winTile, melds: []}]) {
+    const items = [];
+    const add = (label, tai) => { if (tai > 0) items.push({label, tai}); };
+    const allMelds = [...openMelds, ...dec.melds];
+    const triplets = allMelds.filter(m => m.kind === "triplet");
+
+    // Win method
+    if (isMenqing && kind === "self") add("門清自摸", 3);
+    else if (isMenqing) add("門清", 1);
+    else if (kind === "self") add("自摸", 1);
+    if (kind === "rob") add("搶槓胡", 1);
+    if (kind === "self" && game.lastReplacement) add("槓上開花", 1);
+    if (kind === "self" && game.wall.length <= reserve) add("海底撈月", 1);
+    if (allExposed && kind !== "self") add("全求人", 2);
+
+    // Flowers
+    if (hasSeasons) add("花槓（四季）", 2);
+    if (hasGentlemen) add("花槓（四君子）", 2);
+    if (!hasSeasons && player.flowers.includes(ownFlowers[0])) add("正花", 1);
+    if (!hasGentlemen && player.flowers.includes(ownFlowers[1])) add("正花", 1);
+
+    // Dragons
+    const dragonTriplets = triplets.filter(m => "RGB".includes(m.tiles[0]));
+    const dragonPair = "RGB".includes(dec.pair);
+    if (dragonTriplets.length === 3) add("大三元", 8);
+    else if (dragonTriplets.length === 2 && dragonPair) add("小三元", 4);
+    else {
+      for (const m of dragonTriplets) add(dragonInfo[m.tiles[0]], 1);
+    }
+
+    // Winds
+    const windTriplets = triplets.filter(m => windTiles.includes(m.tiles[0]));
+    const windPair = windTiles.includes(dec.pair);
+    if (windTriplets.length === 4) add("大四喜", 16);
+    else if (windTriplets.length === 3 && windPair) add("小四喜", 8);
+    else {
+      const rw = windTiles[roundWindIdx];
+      const sw = windTiles[seatWindIdx];
+      if (windTriplets.some(m => m.tiles[0] === rw)) add(windLabels[roundWindIdx] + "風圈", 1);
+      if (windTriplets.some(m => m.tiles[0] === sw)) add(windLabels[seatWindIdx] + "門風", 1);
+    }
+
+    // Suit patterns
+    if (!suits.size && hasHonors) add("字一色", 8);
+    else if (suits.size === 1 && !hasHonors) add("清一色", 8);
+    else if (suits.size === 1 && hasHonors) add("混一色", 4);
+
+    // Triplet / concealed triplet patterns
+    if (triplets.length === 5) add("碰碰胡", 4);
+    let concealedTrips = allMelds.filter(m => m.kind === "triplet" && m.concealed).length;
+    if (kind !== "self" && dec.melds.some(m => m.kind === "triplet" && m.tiles[0] === winTile) &&
+        !dec.melds.some(m => m.kind === "seq" && m.tiles.includes(winTile)) && dec.pair !== winTile) {
+      concealedTrips = Math.max(0, concealedTrips - 1);
+    }
+    if (concealedTrips === 5) add("五暗刻", 8);
+    else if (concealedTrips === 4) add("四暗刻", 5);
+    else if (concealedTrips === 3) add("三暗刻", 2);
+
+    // Pinghu (all sequences, no flowers, no honors, discard win, two-sided wait)
+    const twoSided = dec.melds.some(m => {
+      if (m.kind !== "seq" || !m.tiles.includes(winTile)) return false;
+      const r0 = Number(m.tiles[0][0]);
+      const rw = Number(winTile[0]);
+      if (rw === r0 + 1) return false; // kanchan
+      if (rw === r0 && r0 === 7) return false; // 789 waiting 7 is penchan
+      if (rw === r0 + 2 && r0 === 1) return false; // 123 waiting 3 is penchan
+      return true;
+    });
+    const isPinghu = kind !== "self" && !player.flowers.length && !hasHonors &&
+      triplets.length === 0 && twoSided;
+    if (isPinghu) add("平胡", 2);
+    else if (waitCount === 1) add("獨聽", 1);
+
+    const baseTai = items.reduce((sum, item) => sum + item.tai, 0);
+    if (!best || baseTai > best.baseTai) best = {items, baseTai};
+  }
+
+  const streak = game.streak || 0;
+  const dealerExtra = 1 + streak * 2;
+  const dealerLabel = streak > 0 ? `莊家連${streak}拉${streak}` : "莊家";
+  const deltas = [0, 0, 0, 0];
+  let displayExtra = 0;
+
+  if (kind === "self") {
+    for (let s = 0; s < 4; s++) {
+      if (s === winner) continue;
+      const extra = (winner === game.dealer || s === game.dealer) ? dealerExtra : 0;
+      const pay = baseScore + perTaiScore * (best.baseTai + extra);
+      deltas[s] -= pay;
+      deltas[winner] += pay;
+    }
+    displayExtra = winner === game.dealer ? dealerExtra : 0;
+  } else {
+    const extra = (winner === game.dealer || from === game.dealer) ? dealerExtra : 0;
+    const pay = baseScore + perTaiScore * (best.baseTai + extra);
+    deltas[from] -= pay;
+    deltas[winner] += pay;
+    displayExtra = extra;
+  }
+
+  const items = [...best.items];
+  if (displayExtra > 0) items.push({label: dealerLabel, tai: displayExtra});
+  if (!items.length) items.push({label: "底胡", tai: 0});
+  const totalTai = best.baseTai + displayExtra;
+  const scores = (game.scores || [2000, 2000, 2000, 2000]).map((s, i) => s + deltas[i]);
+
+  return {
+    base: baseScore,
+    perTai: perTaiScore,
+    items,
+    baseTai: best.baseTai,
+    dealerExtra: displayExtra,
+    totalTai,
+    deltas,
+    scores,
+    dealerNote: kind === "self" && winner !== game.dealer ? `${dealerLabel}另加 ${dealerExtra} 台` : ""
+  };
+}
+
 class Mahjong {
   constructor(onChange) {
     this.onChange = onChange;
     this.step = 0;
     this.round = 0;
     this.phase = "lobby";
+    this.dealer = 0;
+    this.streak = 0;
+    this.roundWind = 0;
+    this.scores = [2000, 2000, 2000, 2000];
+    this.settlement = null;
+    this.lastReplacement = false;
   }
 
   start(wall = shuffledWall()) {
+    if (!Array.isArray(this.scores)) this.scores = [2000, 2000, 2000, 2000];
+    if (this.round === 0) {
+      this.dealer = 0;
+      this.streak = 0;
+      this.roundWind = 0;
+    } else if (this.result?.kind === "draw" || this.result?.winner === this.dealer) {
+      this.streak = (this.streak || 0) + 1;
+    } else {
+      this.dealer = (this.dealer + 1) % 4;
+      this.streak = 0;
+      if (this.dealer === 0) this.roundWind = ((this.roundWind || 0) + 1) % 4;
+    }
     this.round++;
     this.wall = [...wall];
     this.players = Array.from({length: 4}, () => ({hand: [], river: [], melds: [], flowers: []}));
-    this.dealer = (this.round - 1) % 4;
     this.turn = this.dealer;
     this.pending = null;
     this.result = null;
+    this.settlement = null;
+    this.lastReplacement = false;
     for (let index = 0; index < 16; index++) {
       for (let seat = 0; seat < 4; seat++) this.take(nextSeat(this.dealer, seat));
     }
@@ -99,6 +310,7 @@ class Mahjong {
 
   draw(seat, replacement = false) {
     this.turn = seat;
+    this.lastReplacement = replacement;
     this.drawn = this.take(seat, replacement);
     if (!this.drawn) {
       this.end({kind: "draw"});
@@ -209,6 +421,16 @@ class Mahjong {
 
   end(result) {
     this.result = result;
+    if (!Array.isArray(this.scores)) this.scores = [2000, 2000, 2000, 2000];
+    if (result.kind === "draw") {
+      this.settlement = {
+        base: baseScore, perTai: perTaiScore, items: [{label: "流局（莊家連莊）", tai: 0}],
+        baseTai: 0, dealerExtra: 0, totalTai: 0, deltas: [0, 0, 0, 0], scores: [...this.scores], dealerNote: ""
+      };
+    } else {
+      this.settlement = scoreWin(this, result.winner, result.kind, result.tile, result.from);
+      this.scores = [...this.settlement.scores];
+    }
     this.advance("finished");
   }
 
@@ -280,7 +502,9 @@ class Mahjong {
     const winningHand = result?.winner !== undefined
       ? [...this.players[result.winner].hand, ...(result.from === undefined ? [] : [result.tile])]
           .sort((a, b) => tileIndex.get(a) - tileIndex.get(b)) : null;
-    return {phase, step, round, turn, dealer, result, players, hand, drawn, reaction, winningHand,
+    return {phase, step, round, turn, dealer, streak: this.streak || 0, roundWind: this.roundWind || 0,
+      scores: this.scores || [2000, 2000, 2000, 2000], result, settlement: this.settlement || null,
+      players, hand, drawn, reaction, winningHand,
       options: this.choicesFor(seat), remaining: Math.max(0, this.wall.length - reserve)};
   }
 }
@@ -505,11 +729,11 @@ function botAction(game, seat, difficulty = "normal") {
 }
 
 function computerSeats(humanName = "") {
-  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "麻將之神"].filter(name =>
+  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "Leo"].filter(name =>
     name.toLowerCase() !== humanName.normalize("NFKC").trim().toLowerCase());
   return Array.from({length: 3}, () => ({
     name: names.splice(randomInt(names.length), 1)[0], bot: true
   }));
 }
 
-module.exports = {Mahjong, canHu, shuffledWall, botAction, randomInt, computerSeats};
+module.exports = {Mahjong, canHu, scoreWin, shuffledWall, botAction, randomInt, computerSeats};
