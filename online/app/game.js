@@ -930,6 +930,36 @@
     if (document.hidden) stopBgm();
     else if (audioPrefs.bgm) startBgm();
   });
+  // Fullscreen & mobile landscape menu toggle
+  const fsBtn = $("toggle-fullscreen");
+  if (fsBtn && document.documentElement.requestFullscreen) {
+    fsBtn.hidden = false;
+    const syncFs = () => {
+      fsBtn.textContent = document.fullscreenElement ? "離開全螢幕" : "全螢幕";
+    };
+    fsBtn.addEventListener("click", async () => {
+      try {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen();
+          screen.orientation?.lock?.("landscape").catch(() => {});
+        } else {
+          await document.exitFullscreen();
+        }
+      } catch {}
+    });
+    document.addEventListener("fullscreenchange", syncFs);
+  }
+  const navBtn = $("toggle-nav");
+  if (navBtn) {
+    navBtn.addEventListener("click", () => {
+      const shown = document.body.classList.toggle("show-nav");
+      navBtn.setAttribute("aria-pressed", String(shown));
+      navBtn.textContent = shown ? "收起選單" : "選單";
+    });
+  }
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  }
   syncAudioButtons();
   form.addEventListener("submit", event => {
     event.preventDefault();

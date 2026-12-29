@@ -2,7 +2,15 @@
 <html lang="zh-Hant-TW">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#17463d">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="牌桌筆記">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
 <title>牌桌筆記｜台灣十六張麻將</title>
 <style>
   :root{color-scheme:light;--bg:#f3f4ef;--paper:#fff;--ink:#182723;--muted:#52615c;--line:#d8ded7;--felt:#17463d;--mint:#dcece3;--red:#952f35;--gold:#f4d49a;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif}
@@ -436,6 +444,83 @@
     .hand-tray .tiles{flex-wrap:wrap;width:100%;gap:6px 3px;justify-content:flex-start}
     .game-hand .tile.drawn{margin-left:5px}
   }
+  .landscape-only{display:none}
+  /* Mobile Landscape Full-Screen ShenLaiYe App Mode (e.g., iPhone 844x390 / Android landscape) */
+  @media(orientation:landscape) and (max-height:540px){
+    body.mode-game:not(.show-nav) header,body.mode-game:not(.show-nav) .game-help{display:none}
+    body.mode-game .landscape-only{display:inline-flex;align-items:center}
+    body.mode-game main{padding:0;width:100%;max-width:none}
+    body.mode-game .layout{display:block}
+    body.mode-game #game.surface{
+      padding:0;border:0;border-radius:0;background:#0e3327;
+      height:100dvh;overflow:hidden;display:flex;flex-direction:column;
+    }
+    body.mode-game #room{flex:1;display:flex;flex-direction:column;min-height:0}
+    body.mode-game .room-header{
+      margin:0;padding:2px max(10px,env(safe-area-inset-right)) 2px max(10px,env(safe-area-inset-left));
+      min-height:30px;background:#0a261d;border-bottom:1px solid #9a74494a;color:#f6eed7;gap:4px 8px;
+    }
+    body.mode-game .room-header h2{font-size:13px;color:#f7dc97}
+    body.mode-game .room-status{display:none}
+    body.mode-game .room-tools{gap:4px}
+    body.mode-game .room-tools .btn,body.mode-game .tool-select select{
+      min-height:24px;padding:1px 7px;font-size:11px;border-radius:5px;
+      background:#144435;color:#eef7f2;border-color:#5b8c78;
+    }
+    body.mode-game .room-tools .toggle-btn[aria-pressed="true"]{background:#1e6e4d;border-color:#80eab6;color:#fffce8}
+    body.mode-game .tool-select{font-size:11px;color:#cfe4da;gap:3px}
+    body.mode-game #game-board{flex:1;display:flex;flex-direction:column;min-height:0}
+    body.mode-game .game-surface{
+      flex:1;display:flex;flex-direction:column;min-height:0;border-radius:0;border-width:4px;
+      padding:4px max(8px,env(safe-area-inset-right)) max(4px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+    }
+    body.mode-game .four-way{
+      flex:1;min-height:0;
+      grid-template-columns:116px minmax(0,1fr) 116px;
+      grid-template-rows:36px minmax(0,1fr) auto;
+      gap:2px 6px;
+    }
+    body.mode-game .seat-top{height:36px;flex-direction:row;align-items:center;justify-content:center;gap:8px;padding:0}
+    body.mode-game .seat-top .seat-header{min-height:0;gap:5px}
+    body.mode-game .seat-top .seat-play{min-height:0;gap:6px}
+    body.mode-game .seat-left,body.mode-game .seat-right,body.mode-game .table-center{height:100%;min-height:122px}
+    body.mode-game .seat-left .seat-header,body.mode-game .seat-right .seat-header{min-height:24px;gap:2px}
+    body.mode-game .seat-left .seat-play{flex-direction:row;gap:4px}
+    body.mode-game .seat-right .seat-play{flex-direction:row-reverse;gap:4px}
+    body.mode-game .seat-badge{padding:2px 6px 2px 4px;gap:4px}
+    body.mode-game .seat-wind{width:18px;height:18px;flex-basis:18px;font-size:11px}
+    body.mode-game .seat-meta{font-size:11px}.seat-left .seat-count,.seat-right .seat-count{display:none}
+    body.mode-game .opp-wall.horizontal{min-height:22px;padding:2px 4px}
+    body.mode-game .opp-wall.horizontal .stand-tile{width:12px;height:18px;flex-basis:12px}
+    body.mode-game .opp-wall.vertical{min-height:104px;padding:2px}
+    body.mode-game .opp-wall.vertical .stand-tile{width:14px;height:7px;flex-basis:7px}
+    body.mode-game .meld-group{padding:2px 3px}
+    body.mode-game .meld-group .tile{--tile-width:17px;--tile-height:24px;--tile-depth:3px;--tile-crown:2px}
+    body.mode-game .flower-tray{padding:1px 3px}
+    body.mode-game .flower-tray .tile{--tile-width:18px;--tile-height:25px;--tile-depth:3px;--tile-crown:2px}
+    body.mode-game .table-center{
+      grid-template-columns:minmax(0,1fr) 92px minmax(0,1fr);
+      grid-template-rows:38px 1fr 38px;
+      grid-template-areas:"north north north" "west mark east" "south south south";
+      padding:4px 8px;gap:3px;
+    }
+    body.mode-game .table-compass{width:88px;padding:3px 5px;grid-template-columns:13px auto 13px;grid-template-rows:12px auto 12px}
+    body.mode-game .compass-round{font-size:10px}.compass-rem{font-size:10px}.compass-dir{font-size:10px}
+    body.mode-game .discard-pile{gap:2px}.discard-pile .tile{--tile-width:19px;--tile-height:27px;--tile-depth:3px;--tile-crown:2px}
+    body.mode-game .seat-bottom{margin-top:0;padding-top:4px;gap:3px}
+    body.mode-game .own-bar{min-height:26px;gap:4px 8px}
+    body.mode-game .game-status-row{min-height:28px;gap:4px 8px}
+    body.mode-game .game-turn{padding:3px 9px;font-size:12px}
+    body.mode-game .game-buttons .btn{min-height:26px;padding:2px 10px;font-size:12px}
+    body.mode-game .own-melds .meld-group .tile{--tile-width:20px;--tile-height:28px;--tile-depth:3px;--tile-crown:2px}
+    body.mode-game .hand-tray{
+      --hand-w:clamp(30px,4.85cqw,38px);
+      min-height:calc(var(--hand-w) * 1.46 + 8px);
+      padding:3px 6px 4px;border-radius:9px;
+    }
+    body.mode-game .hand-tray .tiles{flex-wrap:nowrap;width:min(100%,calc(var(--hand-w) * 17 + 3px * 16 + 10px));gap:3px;justify-content:flex-start}
+    body.mode-game .game-hand .tile.drawn{margin-left:6px}
+  }
 </style>
 </head>
 <body>
@@ -499,6 +584,8 @@
           <button class="btn toggle-btn" type="button" id="toggle-bgm" aria-pressed="false">配樂 關</button>
           <button class="btn" type="button" id="new-solo">換新桌</button>
           <button class="btn" type="button" id="open-lobby">多人開房</button>
+          <button class="btn" type="button" id="toggle-fullscreen" hidden>全螢幕</button>
+          <button class="btn landscape-only" type="button" id="toggle-nav" aria-pressed="false">選單</button>
         </div>
       </div>
       <div class="invite" id="room-invite" hidden>
@@ -907,6 +994,8 @@ function setMode(next) {
   $("game").hidden = mode !== "game";
   $("rules").hidden = mode !== "rules";
   $("dueLabel").hidden = mode !== "flash";
+  document.body?.classList?.toggle("mode-game", mode === "game");
+  if (mode !== "game") document.body?.classList?.remove("show-nav");
   if (mode === "rules") renderRules();
   else if (practice) resetQueue();
 }
