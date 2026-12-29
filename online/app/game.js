@@ -4,6 +4,8 @@
   const seatNames = ["東", "南", "西", "北"];
   const flowerNames = ["春", "夏", "秋", "冬", "梅", "蘭", "菊", "竹"];
   const labels = {chi: "吃", pong: "碰", kong: "明槓", closed: "暗槓", add: "加槓", hu: "胡", pass: "過"};
+  const allTiles = [...["m", "p", "s"].flatMap(s => Array.from({length: 9}, (_, i) => (i + 1) + s)), ..."ESWNRGB"];
+  const tileIdx = new Map(allTiles.map((t, i) => [t, i]));
   const page = new URL(location.href);
   const requestedRoom = (page.searchParams.get("room") || "").toUpperCase();
   const storageKey = "mahjong-room-seat-v1";
@@ -22,6 +24,98 @@
   let busy = false;
   let pollGeneration = 0;
   let revision = -1;
+  let tingActive = false;
+  let pickingTing = false;
+  let tingRound = -1;
+  let autoTimer = null;
+  let autoStep = -1;
+
+  function canHuHand(hand, openMelds) {
+    const groups = 5 - openMelds;
+    if (hand.length !== groups * 3 + 2) return false;
+    const amounts = Array(34).fill(0);
+    for (const tile of hand) {
+      const idx = tileIdx.get(tile);
+      if (idx === undefined) return false;
+      amounts[idx]++;
+    }
+    function complete() {
+      const first = amounts.findIndex(a => a > 0);
+      if (first === -1) return true;
+      if (amounts[first] >= 3) {
+        amounts[first] -= 3;
+        const ok = complete();
+        amounts[first] += 3;
+        if (ok) return true;
+      }
+      if (first < 27 && first % 9 < 7 && amounts[first + 1] && amounts[first + 2]) {
+        for (let i = first; i < first + 3; i++) amounts[i]--;
+        const ok = complete();
+        for (let i = first; i < first + 3; i++) amounts[i]++;
+        if (ok) return true;
+      }
+      return false;
+    }
+    return amounts.some((amount, idx) => {
+      if (amount < 2) return false;
+      amounts[idx] -= 2;
+      const ok = complete();
+      amounts[idx] += 2;
+      return ok;
+    });
+  }
+
+  function waitsFor(hand, openMelds) {
+    if (hand.length !== (5 - openMelds) * 3 + 1) return [];
+    const waits = [];
+    for (const tile of allTiles) {
+      if (canHuHand([...hand, tile], openMelds)) waits.push(tile);
+    }
+    return waits;
+  }
+
+  function tenpaiDiscards(hand, openMelds) {
+    const map = new Map();
+    if (hand.length !== (5 - openMelds) * 3 + 2) return map;
+    for (const tile of new Set(hand)) {
+      const rest = [...hand];
+      rest.splice(rest.indexOf(tile), 1);
+      const waits = waitsFor(rest, openMelds);
+      if (waits.length) map.set(tile, waits);
+    }
+    return map;
+  }
+
+  function unseenLeft(tile, extraSeen) {
+    let seen = 0;
+    if (state) {
+      for (const t of state.hand || []) if (t === tile) seen++;
+      for (const p of state.players || []) {
+        for (const t of p.river || []) if (t === tile) seen++;
+        for (const m of p.melds || []) for (const t of m.tiles || []) if (t === tile) seen++;
+      }
+    }
+    if (extraSeen === tile) seen++;
+    return Math.max(0, 4 - seen);
+  }
+
+  function formatWaits(waits, discardTile) {
+    return waits.map(t => tileName(t) + "×" + unseenLeft(t, discardTile)).join("・");
+  }
+
+  function clearAuto() {
+    if (autoTimer) {
+      clearTimeout(autoTimer);
+      autoTimer = null;
+    }
+  }
+
+  function resetTing() {
+    clearAuto();
+    tingActive = false;
+    pickingTing = false;
+    autoStep = -1;
+  }
 
   function error(message = "") {
     notice.textContent = message;
@@ -76,6 +170,8 @@
   }
 
   function backToLobby(message) {
+    resetTing();
+    tingRound = -1;
     stream?.close();
     stream = null;
     pollGeneration++;
@@ -195,18 +291,22 @@
     if (!state || busy) return;
     busy = true;
     error();
+    let shouldRender = false;
     try {
       const result = await send("/api/rooms/" + state.code + "/action", {step: state.step, action}, session.token);
       if (action === "leave") backToLobby();
       else if (result.state && result.state.revision > revision) {
         state = result.state;
         revision = state.revision;
-        render();
+        shouldRender = true;
+      } else if (tingActive && state) {
+        shouldRender = true;
       }
     } catch (problem) {
       error(problem.message);
     } finally {
       busy = false;
+      if (shouldRender && state && state.phase !== "lobby") render();
     }
   }
 
@@ -240,6 +340,7 @@
     const meta = el("span", "seat-meta");
     meta.append(el("span", "seat-name", playerName(seat)));
     if (seat === state.dealer) meta.append(el("span", "dealer-tag", "莊"));
+    if (own && tingActive) meta.append(el("span", "ting-tag", "聽"));
     if (!own) meta.append(el("span", "seat-count", player.count + "張"));
     badge.append(meta);
     return badge;
@@ -298,16 +399,70 @@
       const kind = result.kind === "self" ? "自摸" : result.kind === "rob" ? "搶槓胡" : "胡牌";
       return playerName(result.winner) + " ・ " + kind + " " + tileName(result.tile);
     }
+    if (pickingTing) return "請選一張亮起的牌打出，隨即進入聽牌自動跟打";
     if (state.reaction) {
       const {from, tile, rob} = state.reaction;
       return playerName(from) + (rob ? "加槓 " : "打出 ") + tileName(tile);
     }
-    return state.turn === state.you
-      ? state.drawn ? "你摸到" + tileName(state.drawn) + "，請選一張捨牌" : "輪到你出牌"
-      : "輪到 " + playerName(state.turn) + " 出牌";
+    if (state.turn === state.you) {
+      if (tingActive && !state.options.some(o => o.kind === "hu")) {
+        return state.drawn ? "自動跟打中 ・ 摸到" + tileName(state.drawn) + "…" : "自動跟打中…";
+      }
+      return state.drawn ? "你摸到" + tileName(state.drawn) + "，請選一張捨牌" : "輪到你出牌";
+    }
+    return "輪到 " + playerName(state.turn) + " 出牌";
+  }
+
+  function scheduleAuto(openMeldsCount, hasHu) {
+    clearAuto();
+    if (!tingActive || busy || hasHu || autoStep === state.step) return;
+    if (state.phase === "discard" && state.turn === state.you) {
+      const candidate = state.drawn && state.hand.includes(state.drawn) ? state.drawn : null;
+      if (!candidate) {
+        tingActive = false;
+        return;
+      }
+      const rest = [...state.hand];
+      rest.splice(rest.indexOf(candidate), 1);
+      if (!waitsFor(rest, openMeldsCount).length) {
+        tingActive = false;
+        return;
+      }
+      const step = state.step;
+      autoTimer = setTimeout(() => {
+        autoTimer = null;
+        if (!tingActive || !state || state.step !== step || busy) return;
+        autoStep = step;
+        act("discard:" + candidate);
+      }, 650);
+    } else if (state.phase === "respond" && state.options.some(o => o.id === "pass")) {
+      const step = state.step;
+      autoTimer = setTimeout(() => {
+        autoTimer = null;
+        if (!tingActive || !state || state.step !== step || busy) return;
+        autoStep = step;
+        act("pass");
+      }, 450);
+    }
   }
 
   function renderPlay() {
+    if (state.round !== tingRound || (state.phase !== "discard" && state.phase !== "respond")) {
+      resetTing();
+      tingRound = state.round;
+    }
+    const ownPlayer = state.players[state.you];
+    const openMeldsCount = ownPlayer.melds.length;
+    const canDiscard = state.phase === "discard" && state.turn === state.you;
+    const hasHu = state.options.some(o => o.kind === "hu");
+    const discardWaits = canDiscard ? tenpaiDiscards(state.hand, openMeldsCount) : new Map();
+    const currentWaits = !canDiscard && (state.phase === "discard" || state.phase === "respond")
+      ? waitsFor(state.hand, openMeldsCount) : [];
+    if (pickingTing && (!canDiscard || !discardWaits.size || hasHu)) pickingTing = false;
+    if (tingActive && !canDiscard && !currentWaits.length && (state.phase === "discard" || state.phase === "respond")) {
+      tingActive = false;
+    }
+
     const surface = el("div", "game-surface");
     const table = el("div", "four-way");
     const center = el("div", "table-center");
@@ -336,12 +491,23 @@
     // Bottom own console: badge + flowers + own melds + turn prompt + action calls + standing hand rack
     const own = el("div", "game-seat game-own seat-bottom");
     if (state.phase === "discard" && state.turn === state.you) own.classList.add("active");
-    const ownPlayer = state.players[state.you];
     const bar = el("div", "own-bar");
     const ownLeft = el("div", "own-left");
     ownLeft.append(seatBadge(state.you, true));
     const ownFlowers = flowerTray(ownPlayer.flowers);
     if (ownFlowers) ownLeft.append(ownFlowers);
+    const waitsPill = el("span", "ting-waits");
+    if (tingActive) {
+      const activeWaits = canDiscard && state.drawn && discardWaits.has(state.drawn)
+        ? discardWaits.get(state.drawn) : currentWaits;
+      if (activeWaits.length) waitsPill.textContent = "聽：" + formatWaits(activeWaits);
+    } else if (pickingTing) {
+      const firstEntry = discardWaits.entries().next().value;
+      if (firstEntry) waitsPill.textContent = "打" + tileName(firstEntry[0]) + " → 聽：" + formatWaits(firstEntry[1], firstEntry[0]);
+    } else if (currentWaits.length) {
+      waitsPill.textContent = "已聽：" + formatWaits(currentWaits);
+    }
+    if (waitsPill.textContent) ownLeft.append(waitsPill);
     bar.append(ownLeft);
     const ownMelds = meldsView(ownPlayer.melds, "own-melds");
     if (ownMelds) bar.append(ownMelds);
@@ -360,7 +526,30 @@
     for (const option of state.options) {
       const label = labels[option.kind] + (option.tiles ? " " + option.tiles.map(tileName).join("・") : "");
       const cls = option.kind === "hu" ? "btn primary" : option.kind === "pass" ? "btn pass-btn" : "btn";
-      actions.append(button(label, cls, () => act(option.id)));
+      actions.append(button(label, cls, () => {
+        clearAuto();
+        if (option.kind !== "hu" && option.kind !== "pass") tingActive = false;
+        act(option.id);
+      }));
+    }
+    if (state.phase === "discard" || state.phase === "respond") {
+      if (tingActive) {
+        actions.append(button("取消自動", "btn ting-btn active", () => {
+          clearAuto();
+          tingActive = false;
+          render();
+        }));
+      } else if (canDiscard && !hasHu && discardWaits.size) {
+        actions.append(button(pickingTing ? "取消聽" : "聽", "btn ting-btn" + (pickingTing ? " active" : ""), () => {
+          pickingTing = !pickingTing;
+          render();
+        }));
+      } else if (!canDiscard && !hasHu && currentWaits.length) {
+        actions.append(button("聽（自動跟打）", "btn ting-btn", () => {
+          tingActive = true;
+          render();
+        }));
+      }
     }
     if (state.phase === "finished" && state.host === state.you) {
       actions.append(button("再開一局", "btn primary", () => act("start")));
@@ -369,16 +558,42 @@
     own.append(statusRow);
 
     if (state.winningHand) own.append(tileStrip(state.winningHand, "winning-hand"));
-    const tray = el("div", "hand-tray");
-    const canDiscard = state.phase === "discard" && state.turn === state.you;
-    tray.append(tileStrip(state.hand, "game-hand",
-      canDiscard ? code => act("discard:" + code) : null, state.drawn));
+    const tray = el("div", "hand-tray" + (tingActive ? " ting-locked" : ""));
+    const allowPick = canDiscard && (!tingActive || hasHu);
+    const onDiscard = allowPick ? code => {
+      clearAuto();
+      if (pickingTing) {
+        if (!discardWaits.has(code)) return;
+        tingActive = true;
+        pickingTing = false;
+        autoStep = state.step;
+      }
+      act("discard:" + code);
+    } : null;
+    const handStrip = tileStrip(state.hand, "game-hand", onDiscard, state.drawn);
+    if (pickingTing) {
+      for (const tile of handStrip.children) {
+        const code = tile.dataset.value;
+        const waits = discardWaits.get(code);
+        if (waits) {
+          tile.classList.add("ting-pick");
+          const preview = () => { waitsPill.textContent = "打" + tileName(code) + " → 聽：" + formatWaits(waits, code); };
+          tile.addEventListener("mouseenter", preview);
+          tile.addEventListener("focus", preview);
+        } else {
+          tile.classList.add("ting-dim");
+          tile.disabled = true;
+        }
+      }
+    }
+    tray.append(handStrip);
     own.append(tray);
     table.append(own);
 
     surface.append(table);
     board.replaceChildren(surface);
     tick();
+    scheduleAuto(openMeldsCount, hasHu);
   }
 
   function tick() {
