@@ -729,7 +729,7 @@ function botAction(game, seat, difficulty = "normal") {
 }
 
 function computerSeats(humanName = "") {
-  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "Leo"].filter(name =>
+  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "Jensen Huang"].filter(name =>
     name.toLowerCase() !== humanName.normalize("NFKC").trim().toLowerCase());
   return Array.from({length: 3}, () => ({
     name: names.splice(randomInt(names.length), 1)[0], bot: true
