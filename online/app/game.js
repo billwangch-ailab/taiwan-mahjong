@@ -185,6 +185,15 @@
     error(message);
   }
 
+  function showLoading() {
+    lobby.hidden = true;
+    room.hidden = false;
+    $("room-invite").hidden = true;
+    $("room-title").textContent = "單人對局";
+    $("game-help").hidden = false;
+    board.replaceChildren(el("div", "game-loading", "正在洗牌開桌…"));
+  }
+
   function connectionText(message) {
     if ($("game-connection").textContent !== message) $("game-connection").textContent = message;
   }
@@ -257,8 +266,10 @@
   }
 
   async function enter(create, solo = false) {
-    if (busy || (!solo && !form.reportValidity())) return;
+    if (busy) return;
     if (location.protocol === "file:") {
+      lobby.hidden = false;
+      room.hidden = true;
       error("四人對局請從遊戲伺服器開啟。");
       const link = el("a", "", "開啟本機牌桌");
       link.href = "http://localhost:8787/?play=1";
@@ -273,14 +284,25 @@
     }
     busy = true;
     error();
+    if (solo) {
+      resetTing();
+      stream?.close();
+      stream = null;
+      pollGeneration++;
+      revision = -1;
+      showLoading();
+    }
     try {
       const result = await send("/api/rooms", {name: nickname.value.trim() || "玩家", code: create ? "" : code, solo});
       state = result.state;
-      remember({code: state.code, token: result.token});
-      updateAddress(state.code);
+      revision = state.revision ?? -1;
+      remember({code: state.code, token: result.token, solo});
+      updateAddress(solo ? "" : state.code);
       render();
       connect();
     } catch (problem) {
+      lobby.hidden = false;
+      room.hidden = true;
       error(problem.message === "Failed to fetch" ? "無法連上遊戲伺服器。" : problem.message);
     } finally {
       busy = false;
@@ -608,8 +630,16 @@
     lobby.hidden = true;
     room.hidden = false;
     $("game-help").hidden = false;
-    $("room-code").textContent = state.code;
-    $("room-invite").hidden = state.phase !== "lobby";
+    const isSolo = Boolean(session?.solo);
+    const title = $("room-title");
+    if (isSolo) {
+      title.textContent = "單人對局";
+    } else {
+      title.replaceChildren(document.createTextNode("房間 "), el("strong", "", state.code));
+    }
+    $("new-solo").hidden = !isSolo && state.phase === "lobby";
+    $("open-lobby").textContent = isSolo ? "多人開房" : "回大廳";
+    $("room-invite").hidden = isSolo || state.phase !== "lobby";
     $("invite-link").value = page.href;
     if (state.phase === "lobby") renderLobby();
     else renderPlay();
@@ -617,6 +647,8 @@
 
   $("game-preview").append(tileStrip(["R", "G", "B", "8m", "1p", "1s", "F1", "F5"]));
   $("solo-game").addEventListener("click", () => enter(true, true));
+  $("new-solo").addEventListener("click", () => enter(true, true));
+  $("open-lobby").addEventListener("click", () => backToLobby());
   $("create-room").addEventListener("click", () => enter(true));
   form.addEventListener("submit", event => {
     event.preventDefault();
@@ -633,6 +665,12 @@
       $("game-connection").textContent = "連結已選取，請複製";
     }
   });
+  const gameTab = document.querySelector('[data-mode="game"]');
+  if (gameTab) {
+    gameTab.addEventListener("click", () => {
+      if (!state && !busy && !requestedRoom && location.protocol !== "file:") enter(true, true);
+    });
+  }
   let previous;
   try {
     previous = JSON.parse(sessionStorage.getItem(storageKey));
@@ -644,8 +682,16 @@
   if (previous?.code && previous.token && (!requestedRoom || requestedRoom === previous.code) &&
       location.protocol !== "file:") {
     remember(previous);
-    updateAddress(previous.code);
+    updateAddress(previous.solo ? "" : previous.code);
+    showLoading();
     connect();
+  } else if (requestedRoom) {
+    lobby.hidden = false;
+    room.hidden = true;
+  } else if (location.protocol !== "file:") {
+    enter(true, true);
+  } else {
+    lobby.hidden = false;
   }
   setInterval(tick, 250);
 })();

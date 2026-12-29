@@ -193,8 +193,13 @@
     background:radial-gradient(ellipse at 45% 30%,#246c54,#113c2f);box-shadow:inset 0 0 0 1.5px #987349,inset 0 0 36px #05241aa8,0 8px 20px #0b1f182e}
   .game-preview .tiles{display:grid;grid-template-columns:repeat(4,auto);justify-content:center;gap:10px 8px;padding:16px 18px}
   .game-preview .tile{--tile-width:48px;--tile-height:69px;--tile-depth:10px;--tile-crown:9px}
-  .room-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;align-items:center;margin-bottom:12px}
+  .room-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 12px;align-items:center;margin-bottom:12px}
+  .room-header h2{font-size:21px}
   .room-header strong{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+  .room-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+  .room-tools .btn{min-height:36px;padding:5px 12px;font-size:13px}
+  .room-status{font-size:13px;color:var(--muted)}
+  .game-loading{padding:48px 16px;text-align:center;color:#e8f3ed;font-weight:700;font-size:16px;border-radius:14px;border:6px solid #4b2b19;background:radial-gradient(ellipse at 50% 42%,#246e55,#113c2f)}
   .invite{display:flex;gap:8px;align-items:end;margin:10px 0}
   .invite label{flex:1;max-width:400px}
   .room-slots{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px;margin:14px 0}
@@ -419,14 +424,14 @@
     <p id="storageNote" class="storage" hidden>此瀏覽器無法保存紀錄。本次練習仍可使用。</p>
   </aside>
   <section id="game" class="surface game" aria-label="開始遊戲" hidden>
-    <div id="game-lobby" class="game-lobby">
+    <div id="game-lobby" class="game-lobby" hidden>
       <div>
-        <h2>四人牌桌</h2>
+        <h2>多人開房</h2>
         <form id="room-form">
-          <label>暱稱<input id="player-name" required maxlength="16" autocomplete="nickname"></label>
+          <label>暱稱<input id="player-name" maxlength="16" placeholder="玩家（可留空）" autocomplete="nickname"></label>
           <label>房間碼<input id="join-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
           <div class="actions">
-            <button class="btn primary" type="button" id="solo-game">和電腦打</button>
+            <button class="btn primary" type="button" id="solo-game">直接跟電腦打</button>
             <button class="btn" type="button" id="create-room">建立房間</button>
             <button class="btn" type="submit">加入房間</button>
           </div>
@@ -436,8 +441,15 @@
     </div>
     <p id="game-error" class="game-error" role="alert" hidden></p>
     <div id="room" hidden>
-      <div class="room-header"><h2>房間 <strong id="room-code"></strong></h2><span id="game-connection" role="status"></span></div>
-      <div class="invite" id="room-invite">
+      <div class="room-header">
+        <h2 id="room-title">單人對局<strong id="room-code"></strong></h2>
+        <div class="room-tools">
+          <span id="game-connection" class="room-status" role="status"></span>
+          <button class="btn" type="button" id="new-solo">換新桌</button>
+          <button class="btn" type="button" id="open-lobby">多人開房</button>
+        </div>
+      </div>
+      <div class="invite" id="room-invite" hidden>
         <label>房間連結<input id="invite-link" type="url" readonly></label>
         <button class="btn" type="button" id="copy-invite">複製連結</button>
       </div>
