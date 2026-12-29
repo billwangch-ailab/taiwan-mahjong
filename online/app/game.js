@@ -960,6 +960,36 @@
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("./sw.js").catch(() => {});
   }
+  // One-click PWA install button (Android/Desktop Chrome/Edge native prompt + iOS Safari guide)
+  const installBtn = $("install-app");
+  const installDialog = $("install-dialog");
+  let deferredInstall = null;
+  const isStandalone = window.matchMedia?.("(display-mode: standalone)")?.matches || window.navigator.standalone === true;
+  const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (installBtn && !isStandalone) {
+    if (isIos) installBtn.hidden = false;
+    window.addEventListener("beforeinstallprompt", event => {
+      event.preventDefault();
+      deferredInstall = event;
+      installBtn.hidden = false;
+    });
+    window.addEventListener("appinstalled", () => {
+      deferredInstall = null;
+      installBtn.hidden = true;
+    });
+    installBtn.addEventListener("click", async () => {
+      if (deferredInstall) {
+        deferredInstall.prompt();
+        const choice = await deferredInstall.userChoice.catch(() => null);
+        if (choice?.outcome === "accepted") installBtn.hidden = true;
+        deferredInstall = null;
+      } else if (installDialog?.showModal) {
+        installDialog.showModal();
+      }
+    });
+  }
+  $("close-install")?.addEventListener("click", () => installDialog?.close?.());
   syncAudioButtons();
   form.addEventListener("submit", event => {
     event.preventDefault();

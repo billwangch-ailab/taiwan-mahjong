@@ -445,6 +445,16 @@
     .game-hand .tile.drawn{margin-left:5px}
   }
   .landscape-only{display:none}
+  .install-btn{background:#17463d!important;color:#fffbe8!important;border-color:#5fa382!important}
+  .install-dialog{
+    width:min(92vw,380px);border:1px solid #d5dec8;border-radius:14px;padding:20px;
+    color:var(--ink);background:#fffef9;box-shadow:0 18px 40px #061c154d;
+  }
+  .install-dialog::backdrop{background:#091f188c}
+  .install-dialog h3{font-size:18px;color:var(--felt);margin-bottom:10px}
+  .install-dialog ol{margin:8px 0 14px;padding-left:20px;display:grid;gap:6px;font-size:14px}
+  .install-dialog p{font-size:13px;color:var(--muted);margin-bottom:12px}
+  .install-dialog .actions{justify-content:flex-end;margin-top:8px}
   /* Mobile Landscape Full-Screen ShenLaiYe App Mode (e.g., iPhone 844x390 / Android landscape) */
   @media(orientation:landscape) and (max-height:540px){
     body.mode-game:not(.show-nav) header,body.mode-game:not(.show-nav) .game-help{display:none}
@@ -584,6 +594,7 @@
           <button class="btn toggle-btn" type="button" id="toggle-bgm" aria-pressed="false">配樂 關</button>
           <button class="btn" type="button" id="new-solo">換新桌</button>
           <button class="btn" type="button" id="open-lobby">多人開房</button>
+          <button class="btn install-btn" type="button" id="install-app" hidden>安裝 APP</button>
           <button class="btn" type="button" id="toggle-fullscreen" hidden>全螢幕</button>
           <button class="btn landscape-only" type="button" id="toggle-nav" aria-pressed="false">選單</button>
         </div>
@@ -595,6 +606,18 @@
       <div id="game-board"></div>
     </div>
     <p class="game-help" id="game-help" hidden>十六張，含花牌。一般五組面子加一對即可胡牌；可搶加槓。一炮一響，胡優先於碰槓，吃只接上家；同順位由離出牌者較近者優先。放棄只限當次出牌，本版不計台。</p>
+    <dialog id="install-dialog" class="install-dialog" aria-labelledby="install-title">
+      <h3 id="install-title">加入主畫面，變身全螢幕 APP</h3>
+      <p id="install-desc">依照以下步驟即可在手機桌面建立「牌桌筆記」紅中圖示，點開即為無網址列全螢幕牌桌：</p>
+      <ol id="install-steps">
+        <li>點瀏覽器下方的 <strong>「分享」</strong> 按鈕（方框向上箭頭）。</li>
+        <li>往下滑點選 <strong>「加入主畫面」</strong>。</li>
+        <li>點右上角 <strong>「新增」</strong>，之後從桌面打開並把手機打橫即可全螢幕遊玩！</li>
+      </ol>
+      <div class="actions">
+        <button class="btn primary" type="button" id="close-install">我知道了</button>
+      </div>
+    </dialog>
   </section>
   <section id="rules" class="surface rules" hidden>
     <h2>觀念庫與桌規</h2>
