@@ -37,7 +37,7 @@ const BoardView = (() => {
     return svg;
   }
 
-  const dots = ["", "5", "28", "159", "1379", "13579", "134679", "1234679", "12345678", "123456789"];
+  const flowerMeta = {春:[1,1,"red"],夏:[2,2,"red"],秋:[3,3,"red"],冬:[4,4,"red"],梅:[5,1,"blue"],蘭:[6,2,"blue"],菊:[7,3,"blue"],竹:[8,4,"blue"]};
   function face(tile, control = false) {
     const label = tile ? name(tile) : "暗牌";
     const piece = el(control ? "button" : "span", "piece");
@@ -46,24 +46,30 @@ const BoardView = (() => {
     if (!tile) {
       piece.classList.add("covered");
     } else if (Table.flowers.includes(tile)) {
-      piece.classList.add("flower");
-      piece.textContent = tile;
+      const [id, num, tone] = flowerMeta[tile] || [1, 1, "red"];
+      piece.classList.add("flower", "flower-" + id, "flower-" + tone);
+      const art = el("span", "tile-art");
+      art.append(
+        el("span", "flower-char", tile),
+        el("span", "flower-num", String(num))
+      );
+      art.setAttribute("aria-hidden", "true");
+      piece.append(art);
     } else if (tile.length === 1) {
       piece.classList.add("honor", "honor-" + tile);
-      piece.textContent = tile === "R" ? "中" : tile === "G" ? "發" : tile === "B" ? "" : label[0];
-    } else if (tile[1] === "m") {
-      piece.classList.add("wan");
-      piece.append(el("b","",label[0]), el("i","","萬"));
+      const glyph = tile === "R" ? "中" : tile === "G" ? "發" : tile === "B" ? "" : label[0];
+      const extra = tile === "R" ? " dragon-red" : tile === "G" ? " dragon-green" : tile === "B" ? " dragon-white" : "";
+      const art = el("span", "tile-art" + extra, glyph);
+      art.setAttribute("aria-hidden", "true");
+      piece.append(art);
     } else {
-      const value = Number(tile[0]);
-      const design = el("span", tile[1] === "p" ? "pips" : "sticks");
-      design.classList.add("num" + value);
-      for (const position of dots[value]) {
-        const spot = el("i");
-        if (value !== 8) spot.style.gridArea = Math.ceil(position / 3) + " / " + ((position - 1) % 3 + 1);
-        design.append(spot);
-      }
-      piece.append(design);
+      const suit = ({m:"wan", p:"dot", s:"bamboo"})[tile[1]];
+      if (suit) piece.classList.add(suit);
+      const sizeClass = tileRankNames[Number(tile[0])];
+      if (sizeClass && (tile[1] === "p" || tile[1] === "s")) piece.classList.add(sizeClass);
+      const art = tileFace(tile);
+      art.setAttribute("aria-hidden", "true");
+      piece.append(art);
     }
     return piece;
   }
@@ -105,7 +111,12 @@ const BoardView = (() => {
       river.append(piece);
     }
     if (!player.river.length) river.append(el("span", "empty-river", "尚未出牌"));
-    if (player.flowers.length) river.append(el("span", "flowers", "花 · " + player.flowers.join(" ")));
+    if (player.flowers.length) {
+      const fl = el("span", "flowers");
+      fl.append(el("span", "", "花"));
+      for (const f of player.flowers) fl.append(face(f));
+      river.append(fl);
+    }
     body.append(rack, river);
     row.append(badge, body);
     return row;

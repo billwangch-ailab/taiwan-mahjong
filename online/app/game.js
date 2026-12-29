@@ -47,9 +47,16 @@
         tile.setAttribute("role", "img");
         tile.setAttribute("aria-label", "暗槓牌背");
       } else if (code.startsWith("F")) {
-        const name = flowerNames[Number(code[1]) - 1];
-        tile = el("span", "tile red");
-        tile.append(el("span", "tile-art", name));
+        const index = Number(code[1]);
+        const name = flowerNames[index - 1];
+        const season = index <= 4;
+        tile = el("span", "tile flower flower-" + index + " " + (season ? "flower-red" : "flower-blue"));
+        const art = el("span", "tile-art");
+        art.append(
+          el("span", "flower-char", name),
+          el("span", "flower-num", String(season ? index : index - 4))
+        );
+        tile.append(art);
         tile.setAttribute("role", "img");
         tile.setAttribute("aria-label", name + "花");
       } else {
@@ -225,22 +232,62 @@
     return seat === state.you ? "你" : state.seats[seat];
   }
 
-  function seatView(seat, own = false) {
+  function seatBadge(seat, own = false) {
     const player = state.players[seat];
-    const box = el("div", "game-seat" + (own ? " game-own" : ""));
-    if (state.phase === "discard" && seat === state.turn) box.classList.add("active");
     const wind = seatNames[(seat - state.dealer + 4) % 4];
-    box.append(el("h3", "", wind + "家 ・ " + playerName(seat) + (seat === state.dealer ? "（莊）" : "")));
-    if (!own) box.append(el("p", "", "手牌 " + player.count + " 張"));
-    const melds = el("div", "game-melds");
-    player.melds.forEach(meld => {
+    const badge = el("div", "seat-badge");
+    badge.append(el("span", "seat-wind", wind));
+    const meta = el("span", "seat-meta");
+    meta.append(el("span", "seat-name", playerName(seat)));
+    if (seat === state.dealer) meta.append(el("span", "dealer-tag", "莊"));
+    if (!own) meta.append(el("span", "seat-count", player.count + "張"));
+    badge.append(meta);
+    return badge;
+  }
+
+  function flowerTray(flowers) {
+    if (!flowers.length) return null;
+    const tray = el("div", "flower-tray");
+    tray.setAttribute("aria-label", "花牌");
+    tray.append(tileStrip(flowers));
+    return tray;
+  }
+
+  function meldsView(melds, className = "seat-melds") {
+    if (!melds.length) return null;
+    const wrap = el("div", className);
+    melds.forEach(meld => {
+      const box = el("div", "meld-group");
       const group = tileStrip(meld.tiles);
       group.setAttribute("aria-label", labels[meld.kind]);
-      melds.append(group);
+      box.append(group);
+      wrap.append(box);
     });
-    if (player.flowers.length) melds.append(tileStrip(player.flowers));
-    if (melds.children.length) box.append(melds);
+    return wrap;
+  }
 
+  function oppWall(count, orientation) {
+    const wall = el("div", "opp-wall " + orientation);
+    wall.setAttribute("role", "img");
+    wall.setAttribute("aria-label", "暗手 " + count + " 張");
+    for (let i = 0; i < count; i++) wall.append(el("span", "stand-tile"));
+    return wall;
+  }
+
+  function seatView(seat, direction) {
+    const player = state.players[seat];
+    const box = el("div", "game-seat seat-" + direction);
+    if (state.phase === "discard" && seat === state.turn) box.classList.add("active");
+    const header = el("div", "seat-header");
+    header.append(seatBadge(seat, false));
+    const flowers = flowerTray(player.flowers);
+    if (flowers) header.append(flowers);
+    box.append(header);
+    const play = el("div", "seat-play");
+    play.append(oppWall(player.count, direction === "top" ? "horizontal" : "vertical"));
+    const melds = meldsView(player.melds);
+    if (melds) play.append(melds);
+    box.append(play);
     return box;
   }
 
@@ -264,25 +311,43 @@
     const surface = el("div", "game-surface");
     const table = el("div", "four-way");
     const center = el("div", "table-center");
-    const centerMark = el("span", "table-mark", "第 " + state.round + " 局 ・ 餘 " + state.remaining + " 張");
-    center.append(centerMark);
+    const compass = el("div", "table-compass");
+    const core = el("div", "compass-core");
+    core.append(el("span", "compass-round", "第 " + state.round + " 局"), el("span", "compass-rem", "餘 " + state.remaining + " 張"));
+    compass.append(core);
     const directions = ["bottom", "right", "top", "left"];
     for (const [offset, direction] of directions.entries()) {
       const seat = (state.you + offset) % 4;
-      const box = seatView(seat, offset === 0);
-      box.classList.add("seat-" + direction);
-      table.append(box);
+      const wind = seatNames[(seat - state.dealer + 4) % 4];
+      const dir = el("span", "compass-dir " + direction + (state.phase === "discard" && seat === state.turn ? " lit" : ""), wind);
+      compass.append(dir);
+      if (offset > 0) table.append(seatView(seat, direction));
       const pile = tileStrip(state.players[seat].river, "discard-pile pile-" + direction);
       pile.setAttribute("role", "group");
       pile.setAttribute("aria-label", playerName(seat) + "的捨牌");
-      for (const [index, tile] of Array.from(pile.children).entries()) {
-        const angle = ((index * 17 + seat * 7) % 15) - 7;
-        tile.style.setProperty("--tilt", angle + "deg");
-        tile.style.setProperty("--shift", ((index * 5 + seat) % 3 - 1) + "px");
+      if (state.reaction && !state.reaction.rob && state.reaction.from === seat && pile.lastElementChild) {
+        pile.lastElementChild.classList.add("last-discard");
       }
       center.append(pile);
     }
+    center.append(compass);
     table.append(center);
+
+    // Bottom own console: badge + flowers + own melds + turn prompt + action calls + standing hand rack
+    const own = el("div", "game-seat game-own seat-bottom");
+    if (state.phase === "discard" && state.turn === state.you) own.classList.add("active");
+    const ownPlayer = state.players[state.you];
+    const bar = el("div", "own-bar");
+    const ownLeft = el("div", "own-left");
+    ownLeft.append(seatBadge(state.you, true));
+    const ownFlowers = flowerTray(ownPlayer.flowers);
+    if (ownFlowers) ownLeft.append(ownFlowers);
+    bar.append(ownLeft);
+    const ownMelds = meldsView(ownPlayer.melds, "own-melds");
+    if (ownMelds) bar.append(ownMelds);
+    own.append(bar);
+
+    const statusRow = el("div", "game-status-row");
     const status = el("p", "game-turn", currentPrompt());
     status.setAttribute("aria-live", "polite");
     if (state.reaction) {
@@ -290,22 +355,28 @@
       timer.id = "claim-timer";
       status.append(timer);
     }
-    surface.append(table, status);
-    if (state.winningHand) surface.append(tileStrip(state.winningHand, "winning-hand"));
-    const canDiscard = state.phase === "discard" && state.turn === state.you;
-    surface.append(tileStrip(state.hand, "game-hand",
-      canDiscard ? code => act("discard:" + code) : null, state.drawn));
-
-
+    statusRow.append(status);
     const actions = el("div", "actions game-buttons");
     for (const option of state.options) {
       const label = labels[option.kind] + (option.tiles ? " " + option.tiles.map(tileName).join("・") : "");
-      actions.append(button(label, option.kind === "hu" ? "btn primary" : "btn", () => act(option.id)));
+      const cls = option.kind === "hu" ? "btn primary" : option.kind === "pass" ? "btn pass-btn" : "btn";
+      actions.append(button(label, cls, () => act(option.id)));
     }
     if (state.phase === "finished" && state.host === state.you) {
       actions.append(button("再開一局", "btn primary", () => act("start")));
     }
-    if (actions.children.length) surface.append(actions);
+    if (actions.children.length) statusRow.append(actions);
+    own.append(statusRow);
+
+    if (state.winningHand) own.append(tileStrip(state.winningHand, "winning-hand"));
+    const tray = el("div", "hand-tray");
+    const canDiscard = state.phase === "discard" && state.turn === state.you;
+    tray.append(tileStrip(state.hand, "game-hand",
+      canDiscard ? code => act("discard:" + code) : null, state.drawn));
+    own.append(tray);
+    table.append(own);
+
+    surface.append(table);
     board.replaceChildren(surface);
     tick();
   }
@@ -329,7 +400,7 @@
     else renderPlay();
   }
 
-  $("game-preview").append(tileStrip(["5p", "1s", "7s", "8m", "R"]));
+  $("game-preview").append(tileStrip(["R", "G", "B", "8m", "1p", "1s", "F1", "F5"]));
   $("solo-game").addEventListener("click", () => enter(true, true));
   $("create-room").addEventListener("click", () => enter(true));
   form.addEventListener("submit", event => {
