@@ -29,6 +29,228 @@
   let tingRound = -1;
   let autoTimer = null;
   let autoStep = -1;
+  let lastAudioState = null;
+
+  // Audio & difficulty preferences (pure client-side Web Audio + Web Speech)
+  const audioKey = "mahjong-audio-v1";
+  const diffKey = "mahjong-difficulty-v1";
+  const audioPrefs = {sfx: true, voice: true, bgm: false};
+  try {
+    const savedAudio = JSON.parse(localStorage.getItem(audioKey));
+    if (savedAudio && typeof savedAudio === "object") Object.assign(audioPrefs, savedAudio);
+  } catch {}
+  let difficulty = "normal";
+  try {
+    const savedDiff = localStorage.getItem(diffKey);
+    if (savedDiff === "easy" || savedDiff === "normal" || savedDiff === "hard") difficulty = savedDiff;
+  } catch {}
+
+  let audioCtx = null;
+  let bgmTimer = null;
+  let bgmStep = 0;
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (Ctx) audioCtx = new Ctx();
+    }
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+
+  function saveAudioPrefs() {
+    try { localStorage.setItem(audioKey, JSON.stringify(audioPrefs)); } catch {}
+  }
+
+  function playTileClack(pitch = 1, gainScale = 1) {
+    if (!audioPrefs.sfx) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime;
+    // Crisp bone/ivory transient click
+    const len = Math.floor(ctx.sampleRate * 0.045);
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const ch = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) ch[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.008));
+    const noise = ctx.createBufferSource();
+    noise.buffer = buf;
+    const bp = ctx.createBiquadFilter();
+    bp.type = "bandpass";
+    bp.frequency.setValueAtTime(1900 * pitch, t);
+    bp.Q.value = 2.4;
+    const ng = ctx.createGain();
+    ng.gain.setValueAtTime(0.32 * gainScale, t);
+    ng.gain.exponentialRampToValueAtTime(0.001, t + 0.045);
+    noise.connect(bp).connect(ng).connect(ctx.destination);
+    noise.start(t);
+    // Warm resonant tile body + soft felt thud
+    for (const [freq, amp, dur] of [[1580 * pitch, 0.11, 0.042], [2860 * pitch, 0.06, 0.032], [175, 0.14, 0.055]]) {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = freq < 300 ? "sine" : "triangle";
+      osc.frequency.setValueAtTime(freq, t);
+      g.gain.setValueAtTime(amp * gainScale, t);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur + 0.005);
+    }
+  }
+
+  function playTone(freq, delay, dur, vol = 0.08, type = "triangle") {
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + delay;
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(2400, t);
+    g.gain.setValueAtTime(0.0008, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.014);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    osc.connect(lp).connect(g).connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  }
+
+  function playSfx(kind) {
+    if (!audioPrefs.sfx) return;
+    if (kind === "discard") {
+      playTileClack(0.95 + Math.random() * 0.12, 1.0);
+    } else if (kind === "draw") {
+      playTileClack(1.22, 0.45);
+    } else if (kind === "shuffle") {
+      for (let i = 0; i < 6; i++) setTimeout(() => playTileClack(0.9 + (i % 3) * 0.12, 0.55), i * 52);
+    } else if (kind === "call") {
+      playTileClack(1.08, 0.9);
+      playTone(659.25, 0.02, 0.2, 0.08);
+      playTone(880, 0.09, 0.28, 0.09);
+    } else if (kind === "ting") {
+      playTone(783.99, 0, 0.22, 0.09);
+      playTone(1046.5, 0.11, 0.36, 0.11);
+    } else if (kind === "hu") {
+      [523.25, 659.25, 783.99, 880, 1046.5].forEach((f, i) => playTone(f, i * 0.075, 0.42, 0.1));
+      playTone(1318.5, 0.38, 0.65, 0.09, "sine");
+    }
+  }
+
+  function speak(text) {
+    if (!audioPrefs.voice || !("speechSynthesis" in window)) return;
+    try {
+      const synth = window.speechSynthesis;
+      synth.cancel();
+      const utter = new SpeechSynthesisUtterance(text);
+      utter.lang = "zh-TW";
+      utter.rate = 1.18;
+      utter.pitch = 1.05;
+      const voices = synth.getVoices();
+      const tw = voices.find(v => /zh[-_]TW/i.test(v.lang)) || voices.find(v => /zh/i.test(v.lang));
+      if (tw) utter.voice = tw;
+      synth.speak(utter);
+    } catch {}
+  }
+
+  // Gentle Taiwanese pentatonic plucked-string BGM loop
+  const bgmMelody = [
+    [523.25, 261.63], [659.25, 0], [783.99, 392.0], [659.25, 0],
+    [880.0, 329.63], [783.99, 0], [659.25, 392.0], [587.33, 0],
+    [523.25, 220.0], [587.33, 0], [659.25, 329.63], [783.99, 0],
+    [880.0, 293.66], [1046.5, 0], [783.99, 392.0], [0, 0]
+  ];
+
+  function stopBgm() {
+    if (bgmTimer) {
+      clearInterval(bgmTimer);
+      bgmTimer = null;
+    }
+  }
+
+  function startBgm() {
+    stopBgm();
+    if (!audioPrefs.bgm || document.hidden) return;
+    const ctx = ensureAudio();
+    if (!ctx) return;
+    bgmTimer = setInterval(() => {
+      if (!audioPrefs.bgm || document.hidden) return;
+      const [lead, bass] = bgmMelody[bgmStep % bgmMelody.length];
+      bgmStep++;
+      if (lead) playTone(lead, 0, 0.52, 0.036, "triangle");
+      if (bass) playTone(bass, 0, 0.68, 0.024, "sine");
+    }, 430);
+  }
+
+  function syncAudioButtons() {
+    const sfxBtn = $("toggle-sfx");
+    const voiceBtn = $("toggle-voice");
+    const bgmBtn = $("toggle-bgm");
+    if (sfxBtn) {
+      sfxBtn.setAttribute("aria-pressed", String(audioPrefs.sfx));
+      sfxBtn.textContent = audioPrefs.sfx ? "音效 開" : "音效 關";
+    }
+    if (voiceBtn) {
+      voiceBtn.setAttribute("aria-pressed", String(audioPrefs.voice));
+      voiceBtn.textContent = audioPrefs.voice ? "語音 開" : "語音 關";
+    }
+    if (bgmBtn) {
+      bgmBtn.setAttribute("aria-pressed", String(audioPrefs.bgm));
+      bgmBtn.textContent = audioPrefs.bgm ? "配樂 開" : "配樂 關";
+    }
+  }
+
+  function announceTransition(prev, next) {
+    if (!next || next.phase === "lobby") return;
+    if (!prev || prev.round !== next.round) {
+      playSfx("shuffle");
+      return;
+    }
+    if (prev.step === next.step) return;
+    if (next.phase === "finished" && prev.phase !== "finished") {
+      if (next.result?.kind && next.result.kind !== "draw") {
+        playSfx("hu");
+        const call = next.result.kind === "self" ? "自摸" : next.result.kind === "rob" ? "搶槓胡" : "胡了";
+        speak(call);
+      }
+      return;
+    }
+    if (next.players && prev.players) {
+      for (let i = 0; i < next.players.length; i++) {
+        const nm = next.players[i].melds;
+        const pm = prev.players[i].melds;
+        if (nm.length > pm.length) {
+          const added = nm[nm.length - 1];
+          playSfx("call");
+          speak(added.kind === "chi" ? "吃" : added.kind === "pong" ? "碰" : "槓");
+          return;
+        }
+        if (nm.some((m, idx) => pm[idx] && m.kind !== pm[idx].kind)) {
+          playSfx("call");
+          speak("槓");
+          return;
+        }
+        if (next.players[i].flowers.length > prev.players[i].flowers.length) {
+          playSfx("call");
+          speak("補花");
+          return;
+        }
+      }
+      for (let i = 0; i < next.players.length; i++) {
+        const nr = next.players[i].river;
+        const pr = prev.players[i].river;
+        if (nr.length > pr.length) {
+          const thrown = nr[nr.length - 1];
+          playSfx("discard");
+          speak(tileName(thrown));
+          return;
+        }
+      }
+    }
+    if (next.phase === "discard" && next.turn === next.you && next.drawn) {
+      playSfx("draw");
+    }
+  }
 
   function canHuHand(hand, openMelds) {
     const groups = 5 - openMelds;
@@ -172,6 +394,7 @@
   function backToLobby(message) {
     resetTing();
     tingRound = -1;
+    lastAudioState = null;
     stream?.close();
     stream = null;
     pollGeneration++;
@@ -286,6 +509,7 @@
     error();
     if (solo) {
       resetTing();
+      lastAudioState = null;
       stream?.close();
       stream = null;
       pollGeneration++;
@@ -293,7 +517,9 @@
       showLoading();
     }
     try {
-      const result = await send("/api/rooms", {name: nickname.value.trim() || "玩家", code: create ? "" : code, solo});
+      const result = await send("/api/rooms", {
+        name: nickname.value.trim() || "玩家", code: create ? "" : code, solo, difficulty
+      });
       state = result.state;
       revision = state.revision ?? -1;
       remember({code: state.code, token: result.token, solo});
@@ -569,6 +795,8 @@
       } else if (!canDiscard && !hasHu && currentWaits.length) {
         actions.append(button("聽（自動跟打）", "btn ting-btn", () => {
           tingActive = true;
+          playSfx("ting");
+          speak("聽");
           render();
         }));
       }
@@ -589,6 +817,8 @@
         tingActive = true;
         pickingTing = false;
         autoStep = state.step;
+        playSfx("ting");
+        speak("聽");
       }
       act("discard:" + code);
     } : null;
@@ -627,6 +857,8 @@
   }
 
   function render() {
+    announceTransition(lastAudioState, state);
+    lastAudioState = state;
     lobby.hidden = true;
     room.hidden = false;
     $("game-help").hidden = false;
@@ -637,6 +869,11 @@
     } else {
       title.replaceChildren(document.createTextNode("房間 "), el("strong", "", state.code));
     }
+    if (state.difficulty && $("bot-difficulty")) {
+      difficulty = state.difficulty;
+      $("bot-difficulty").value = difficulty;
+    }
+    $("difficulty-wrap").hidden = !isSolo;
     $("new-solo").hidden = !isSolo && state.phase === "lobby";
     $("open-lobby").textContent = isSolo ? "多人開房" : "回大廳";
     $("room-invite").hidden = isSolo || state.phase !== "lobby";
@@ -650,6 +887,50 @@
   $("new-solo").addEventListener("click", () => enter(true, true));
   $("open-lobby").addEventListener("click", () => backToLobby());
   $("create-room").addEventListener("click", () => enter(true));
+  if ($("bot-difficulty")) {
+    $("bot-difficulty").value = difficulty;
+    $("bot-difficulty").addEventListener("change", async event => {
+      difficulty = event.target.value;
+      try { localStorage.setItem(diffKey, difficulty); } catch {}
+      if (state && session?.solo && state.phase !== "lobby") {
+        try {
+          await send("/api/rooms/" + state.code + "/action",
+            {step: state.step, action: "difficulty:" + difficulty}, session.token);
+        } catch {
+          // Older backend revisions still apply difficulty on next solo table.
+        }
+      }
+    });
+  }
+  $("toggle-sfx")?.addEventListener("click", () => {
+    audioPrefs.sfx = !audioPrefs.sfx;
+    saveAudioPrefs();
+    syncAudioButtons();
+    if (audioPrefs.sfx) playTileClack(1.1, 0.7);
+  });
+  $("toggle-voice")?.addEventListener("click", () => {
+    audioPrefs.voice = !audioPrefs.voice;
+    saveAudioPrefs();
+    syncAudioButtons();
+    if (audioPrefs.voice) speak("語音已開啟");
+    else if ("speechSynthesis" in window) window.speechSynthesis.cancel();
+  });
+  $("toggle-bgm")?.addEventListener("click", () => {
+    audioPrefs.bgm = !audioPrefs.bgm;
+    saveAudioPrefs();
+    syncAudioButtons();
+    if (audioPrefs.bgm) startBgm();
+    else stopBgm();
+  });
+  document.addEventListener("pointerdown", () => {
+    ensureAudio();
+    if (audioPrefs.bgm && !bgmTimer) startBgm();
+  }, {once: true});
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) stopBgm();
+    else if (audioPrefs.bgm) startBgm();
+  });
+  syncAudioButtons();
   form.addEventListener("submit", event => {
     event.preventDefault();
     enter(false);

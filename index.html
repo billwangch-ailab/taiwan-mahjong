@@ -196,8 +196,11 @@
   .room-header{display:flex;flex-wrap:wrap;justify-content:space-between;gap:10px 12px;align-items:center;margin-bottom:12px}
   .room-header h2{font-size:21px}
   .room-header strong{font-variant-numeric:tabular-nums;letter-spacing:.08em}
-  .room-tools{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
-  .room-tools .btn{min-height:36px;padding:5px 12px;font-size:13px}
+  .room-tools{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+  .room-tools .btn{min-height:34px;padding:4px 10px;font-size:13px}
+  .room-tools .toggle-btn[aria-pressed="true"]{background:#e4f2eb;border-color:#5fa382;color:#0e5138}
+  .tool-select{display:inline-flex;align-items:center;gap:5px;font-size:13px;font-weight:650;color:var(--muted)}
+  .tool-select select{min-height:34px;padding:4px 8px;font-size:13px}
   .room-status{font-size:13px;color:var(--muted)}
   .game-loading{padding:48px 16px;text-align:center;color:#e8f3ed;font-weight:700;font-size:16px;border-radius:14px;border:6px solid #4b2b19;background:radial-gradient(ellipse at 50% 42%,#246e55,#113c2f)}
   .invite{display:flex;gap:8px;align-items:end;margin:10px 0}
@@ -445,6 +448,16 @@
         <h2 id="room-title">單人對局<strong id="room-code"></strong></h2>
         <div class="room-tools">
           <span id="game-connection" class="room-status" role="status"></span>
+          <label class="tool-select" id="difficulty-wrap">難度
+            <select id="bot-difficulty" aria-label="電腦難度">
+              <option value="easy">輕鬆</option>
+              <option value="normal" selected>標準</option>
+              <option value="hard">高手</option>
+            </select>
+          </label>
+          <button class="btn toggle-btn" type="button" id="toggle-sfx" aria-pressed="true">音效 開</button>
+          <button class="btn toggle-btn" type="button" id="toggle-voice" aria-pressed="true">語音 開</button>
+          <button class="btn toggle-btn" type="button" id="toggle-bgm" aria-pressed="false">配樂 關</button>
           <button class="btn" type="button" id="new-solo">換新桌</button>
           <button class="btn" type="button" id="open-lobby">多人開房</button>
         </div>

@@ -294,7 +294,109 @@ function liveWaits(hand, open, visible) {
   return remaining;
 }
 
-function botAction(game, seat) {
+function shantenCounts(amounts, needMelds) {
+  let best = 0;
+  const maxUseful = needMelds * 2 + 1;
+
+  function scan(index, melds, taatsu, hasPair) {
+    if (best >= maxUseful) return;
+    while (index < 34 && amounts[index] === 0) index++;
+    if (index === 34) {
+      const score = melds * 2 + Math.min(taatsu, needMelds - melds) + (hasPair ? 1 : 0);
+      if (score > best) best = score;
+      return;
+    }
+    let rem = 0;
+    for (let k = index; k < 34; k++) rem += amounts[k];
+    const maxAddMelds = Math.min(needMelds - melds, Math.floor(rem / 3));
+    const maxAddTaatsu = Math.min(needMelds - melds - maxAddMelds, taatsu + Math.floor((rem - maxAddMelds * 3) / 2));
+    const upper = (melds + maxAddMelds) * 2 + maxAddTaatsu + 1;
+    if (upper <= best) return;
+
+    const c = amounts[index];
+    if (c >= 3 && melds < needMelds) {
+      amounts[index] -= 3;
+      scan(index, melds + 1, taatsu, hasPair);
+      amounts[index] += 3;
+    }
+    if (index < 27 && index % 9 < 7 && amounts[index + 1] > 0 && amounts[index + 2] > 0 && melds < needMelds) {
+      amounts[index]--; amounts[index + 1]--; amounts[index + 2]--;
+      scan(index, melds + 1, taatsu, hasPair);
+      amounts[index]++; amounts[index + 1]++; amounts[index + 2]++;
+    }
+    if (c >= 2) {
+      amounts[index] -= 2;
+      if (!hasPair) scan(index, melds, taatsu, true);
+      if (melds + taatsu < needMelds) scan(index, melds, taatsu + 1, hasPair);
+      amounts[index] += 2;
+    }
+    if (index < 27 && melds + taatsu < needMelds) {
+      const col = index % 9;
+      if (col < 8 && amounts[index + 1] > 0) {
+        amounts[index]--; amounts[index + 1]--;
+        scan(index, melds, taatsu + 1, hasPair);
+        amounts[index]++; amounts[index + 1]++;
+      }
+      if (col < 7 && amounts[index + 2] > 0) {
+        amounts[index]--; amounts[index + 2]--;
+        scan(index, melds, taatsu + 1, hasPair);
+        amounts[index]++; amounts[index + 2]++;
+      }
+    }
+    scan(index + 1, melds, taatsu, hasPair);
+  }
+
+  scan(0, 0, 0, false);
+  return needMelds * 2 - best;
+}
+
+function shantenHand(hand, open) {
+  const amounts = Array(34).fill(0);
+  for (const tile of hand) amounts[tileIndex.get(tile)]++;
+  return shantenCounts(amounts, 5 - open);
+}
+
+function ukeireFor(hand, open, visible) {
+  const needMelds = 5 - open;
+  const amounts = Array(34).fill(0);
+  for (const tile of hand) amounts[tileIndex.get(tile)]++;
+  const dist = shantenCounts(amounts, needMelds);
+  if (dist === 0) return {dist: 0, total: liveWaits(hand, open, visible)};
+  let total = 0;
+  for (let i = 0; i < 34; i++) {
+    const unseen = 4 - (visible.get(tiles[i]) || 0);
+    if (unseen <= 0) continue;
+    amounts[i]++;
+    if (shantenCounts(amounts, needMelds) < dist) total += unseen;
+    amounts[i]--;
+  }
+  return {dist, total};
+}
+
+function discardSafety(game, seat, tile, visible) {
+  const idx = tileIndex.get(tile);
+  const seenCount = visible.get(tile) || 0;
+  let score = 0;
+  if (idx >= 27 && seenCount >= 3) score += 16;
+  else if (idx >= 27 && seenCount === 2) score += 6;
+  let threatPressure = 0;
+  game.players.forEach((other, index) => {
+    if (index === seat) return;
+    const dangerous = other.melds.length >= 2;
+    if (dangerous) threatPressure += other.melds.length;
+    if (other.river.includes(tile)) score += dangerous ? 10 : 4;
+  });
+  const late = game.wall.length - reserve <= 28;
+  if ((threatPressure >= 2 || late) && idx < 27) {
+    const col = idx % 9;
+    if (col === 0 || col === 8) score += 3;
+    else if (col >= 2 && col <= 6 && seenCount === 1) score -= 5;
+  }
+  return {score, danger: threatPressure >= 2 || late};
+}
+
+function botAction(game, seat, difficulty = "normal") {
+  const level = difficulty === "easy" || difficulty === "hard" ? difficulty : "normal";
   const options = game.choicesFor(seat);
   const hu = options.find(option => option.kind === "hu");
   if (hu) return hu.id;
@@ -309,6 +411,34 @@ function botAction(game, seat) {
     other.melds.filter(meld => index === seat || meld.kind !== "closed").forEach(meld => meld.tiles.forEach(seen));
   });
   if (game.phase === "respond") {
+    if (level === "hard") {
+      const before = ukeireFor(player.hand, player.melds.length, visible);
+      let bestScore = -before.dist * 10000 + before.total * 100 + 40;
+      let choice = "pass";
+      for (const option of options) {
+        if (!option.tiles) continue;
+        const rest = [...player.hand];
+        for (const tile of option.used ?? option.tiles.slice(1)) rest.splice(rest.indexOf(tile), 1);
+        if (option.kind === "kong") {
+          const afterDist = shantenHand(rest, player.melds.length + 1);
+          if (afterDist <= before.dist && before.dist <= 1) {
+            const score = -afterDist * 10000 + before.total * 100 + 80;
+            if (score > bestScore) { bestScore = score; choice = option.id; }
+          }
+          continue;
+        }
+        for (const discard of new Set(rest)) {
+          const after = [...rest];
+          after.splice(after.indexOf(discard), 1);
+          const next = ukeireFor(after, player.melds.length + 1, visible);
+          if (next.dist > before.dist) continue;
+          if (next.dist === before.dist && (next.dist > 0 || next.total <= before.total)) continue;
+          const score = -next.dist * 10000 + next.total * 100 + (option.kind === "pong" ? 20 : 0);
+          if (score > bestScore) { bestScore = score; choice = option.id; }
+        }
+      }
+      return choice;
+    }
     const current = liveWaits(player.hand, player.melds.length, visible);
     let best = current ? current * 100 : 0;
     let choice = "pass";
@@ -326,10 +456,32 @@ function botAction(game, seat) {
         if (score > best) { best = score; choice = option.id; }
       }
     }
+    if (level === "easy" && choice !== "pass" && best < 100 && randomInt(100) < 65) return "pass";
     return choice;
   }
   const kong = options.find(option => ["closed", "add"].includes(option.kind));
-  if (kong) return kong.id;
+  if (kong) {
+    if (level !== "hard") return kong.id;
+    const beforeDist = shantenHand(player.hand, player.melds.length);
+    const after = [...player.hand];
+    const removeCount = kong.kind === "closed" ? 4 : 1;
+    for (let i = 0; i < removeCount; i++) after.splice(after.indexOf(kong.tiles[0]), 1);
+    if (shantenHand(after, player.melds.length + (kong.kind === "closed" ? 1 : 0)) <= beforeDist) return kong.id;
+  }
+  if (level === "hard") {
+    const candidates = [...new Set(player.hand)].map(tile => {
+      const next = player.hand.slice();
+      next.splice(next.indexOf(tile), 1);
+      const {dist, total} = ukeireFor(next, player.melds.length, visible);
+      const {score: safe, danger} = discardSafety(game, seat, tile, visible);
+      const defenseWeight = danger && dist >= 2 ? 32 : danger ? 8 : 2;
+      const idx = tileIndex.get(tile);
+      const terminalBias = idx >= 27 ? 3 : (idx % 9 === 0 || idx % 9 === 8) ? 1 : 0;
+      return {tile, score: -dist * 10000 + total * 100 + safe * defenseWeight + terminalBias};
+    });
+    candidates.sort((a, b) => b.score - a.score);
+    return "discard:" + candidates[0].tile;
+  }
   const counts = new Map();
   for (const tile of player.hand) counts.set(tile, (counts.get(tile) ?? 0) + 1);
   const candidates = [...counts.keys()].map(tile => {
@@ -345,7 +497,8 @@ function botAction(game, seat) {
         }
       }
     }
-    return {tile, score: waits * 100 - keep};
+    const noise = level === "easy" ? randomInt(8) : 0;
+    return {tile, score: waits * 100 - keep + noise};
   });
   candidates.sort((a, b) => b.score - a.score);
   return "discard:" + candidates[0].tile;

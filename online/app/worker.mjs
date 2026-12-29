@@ -47,14 +47,15 @@ function unpack(row) {
   return {code: row.code, revision: row.revision, ...fields, game};
 }
 
-function pack({host, seats, game, botAt}) {
+function pack({host, seats, game, botAt, difficulty}) {
   const {onChange, timer, pending, ...fields} = game;
   const response = pending && {...pending, choices: [...pending.choices]};
-  return JSON.stringify({host, seats, botAt, game: {...fields, pending: response}});
+  return JSON.stringify({host, seats, botAt, difficulty: difficulty || "normal", game: {...fields, pending: response}});
 }
 
 function stateFor(room, seat) {
   return {code: room.code, revision: room.revision, you: seat, host: room.host,
+    difficulty: room.difficulty || "normal",
     seats: room.seats.map(player => player?.name ?? null), ...room.game.view(seat)};
 }
 
@@ -81,7 +82,7 @@ function updateBots(room, now) {
   if (now < room.botAt) return false;
   for (let seat = 0; seat < seats.length; seat++) {
     if (!seats[seat]?.bot) continue;
-    const action = botAction(game, seat);
+    const action = botAction(game, seat, room.difficulty || "normal");
     if (action && game.act(seat, action, game.step)) {
       room.botAt = now + botDelay;
       return true;
@@ -101,6 +102,7 @@ async function enter(request, db) {
     const seats = [player, null, null, null];
     const game = new Mahjong();
     const now = Date.now();
+    const difficulty = data.difficulty === "easy" || data.difficulty === "hard" ? data.difficulty : "normal";
     if (data.solo === true) {
       seats.splice(1, 3, ...computerSeats(name));
       game.start();
@@ -108,7 +110,7 @@ async function enter(request, db) {
     await db.prepare("DELETE FROM rooms WHERE touched < ?").bind(now - roomLifetime).run();
     for (let attempt = 0; attempt < 6; attempt++) {
       const newCode = Array.from({length: 5}, () => alphabet[randomInt(alphabet.length)]).join("");
-      const room = {code: newCode, revision: 0, host: 0, seats, game, botAt: now + botDelay};
+      const room = {code: newCode, revision: 0, host: 0, seats, game, botAt: now + botDelay, difficulty};
       const created = await db.prepare(
         "INSERT OR IGNORE INTO rooms (code, revision, data, touched) VALUES (?, 0, ?, ?)"
       ).bind(newCode, pack(room), now).run();
@@ -155,6 +157,14 @@ async function accessRoom(request, db, code, write) {
         if (deleted.meta.changes) return reply({});
       } else if (await saveRoom(db, room)) return reply({});
       continue;
+    }
+    if (action.startsWith("difficulty:") && seat === room.host) {
+      const next = action.slice(11);
+      if (next === "easy" || next === "normal" || next === "hard") {
+        room.difficulty = next;
+        if (await saveRoom(db, room)) return reply({state: stateFor(room, seat)});
+        continue;
+      }
     }
     if (action === "start" && seat === room.host && seats.every(Boolean) && step === game.step &&
         ["lobby", "finished"].includes(game.phase)) {

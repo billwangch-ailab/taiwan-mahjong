@@ -39,6 +39,7 @@ function roomState(room, seat) {
     code: room.code,
     you: seat,
     host: room.host,
+    difficulty: room.difficulty || "normal",
     seats: room.seats.map(player => player?.name ?? null),
     ...room.game.view(seat)
   };
@@ -64,7 +65,7 @@ function publish(room) {
   room.botTimer = setTimeout(() => {
     room.botTimer = null;
     for (const seat of bots) {
-      const action = botAction(game, seat);
+      const action = botAction(game, seat, room.difficulty || "normal");
       if (action) {
         game.act(seat, action, game.step);
         break;
@@ -124,7 +125,8 @@ function createServer() {
           do {
             newCode = Array.from({length: 5}, () => alphabet[randomInt(alphabet.length)]).join("");
           } while (rooms.has(newCode));
-          room = {code: newCode, seats: Array(4).fill(null), streams: new Map(), host: 0};
+          room = {code: newCode, seats: Array(4).fill(null), streams: new Map(), host: 0,
+            difficulty: data.difficulty === "easy" || data.difficulty === "hard" ? data.difficulty : "normal"};
           room.game = new Mahjong(() => publish(room));
           rooms.set(newCode, room);
         }
@@ -189,6 +191,14 @@ function createServer() {
           publish(room);
         }
         return json(response, 200, {});
+      }
+      if (action.startsWith("difficulty:") && seat === room.host) {
+        const next = action.slice(11);
+        if (next === "easy" || next === "normal" || next === "hard") {
+          room.difficulty = next;
+          publish(room);
+          return json(response, 200, {});
+        }
       }
       if (action === "start" && seat === room.host && room.seats.every(Boolean) && step === room.game.step &&
         ["lobby", "finished"].includes(room.game.phase)) {
