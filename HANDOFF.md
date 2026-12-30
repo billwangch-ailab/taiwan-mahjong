@@ -6,36 +6,39 @@
 
 ## 目前交付
 
-- [GitHub Pages 首頁](https://billwangch-ailab.github.io/taiwan-mahjong/) 進站預設開啟「開始遊戲」。可建立四人房、用房間碼加入，也可以一人帶三個電腦玩家開桌。
-- [牌局推演與練習](https://billwangch-ailab.github.io/taiwan-mahjong/practice.html) 保留原本的進階題、閃卡、錯題、固定牌局推演和回放。推演版是獨立的練習工具。
-- [雲端遊戲入口](https://taiwan-mahjong-table.billwang-investor.chatgpt.site/?play=1) 與 GitHub Pages 首頁共用同一個雲端後端和同一批房間。可跨 Wi-Fi，玩家無須登入。
-- [GitHub 原始碼](https://github.com/billwangch-ailab/taiwan-mahjong) 是交接起點。本次記錄的 GitHub 提交為 `0e77dd1`，Sites 部署的來源提交為 `d614bce`。後續先比對遠端最新版本。
+- [GitHub Pages 首頁](https://billwangch-ailab.github.io/taiwan-mahjong/) 進站即自動洗牌進入「單人對局（1 人對 3 電腦）」，無須填暱稱或選房間；可一鍵「換新桌」或切入「多人開房」建立／加入四人房。
+- [牌局推演與練習](https://billwangch-ailab.github.io/taiwan-mahjong/practice.html) 保留進階題、閃卡、錯題、固定牌局推演和回放，並已將頁首配色、立體紅中標誌、分頁順序與外框寬度全面統一，與首頁切換無縫一致。
+- [雲端遊戲入口](https://taiwan-mahjong-table.billwang-investor.chatgpt.site/?play=1) 與 GitHub Pages 首頁共用同一個雲端後端（Worker + D1）與房間。
+- [GitHub 原始碼](https://github.com/billwangch-ailab/taiwan-mahjong) 已更新至最新 `main` 分支。**待辦**：ChatGPT Sites 端仍需同步拉取最新 `main` 重新發布一次，讓雲端後端正式啟用「三段電腦難度」、「台灣十六張完整台數結算」與電腦名單更新（`Jensen Huang`）。
 
 ## 怎麼設計的
 
 | 決定 | 實作與理由 |
 | --- | --- |
-| 先做能打完一局的最小版 | 先支援隨機洗發牌、摸打、補花、吃碰槓胡、搶加槓與流局。採一般五組面子加一對、一炮一響以及有限時間的喊牌。 |
-| 共用同一個房間後端 | GitHub Pages 負責靜態畫面，雲端 Worker 和 D1 負責房間及進度。兩個入口都能加入同一桌。後端裁定合法操作，玩家只能收到自己的暗手，使用版本號避免同步時覆蓋或重送同一步。 |
-| 牌桌符合四人座向 | 玩家在下、對家在上、上家在左、下家在右，捨牌依方向落在中央。牌面使用原創的立體造型，筒子畫環紋，索子畫竹節。 |
-| 電腦對手維持低成本 | 用規則計算，不呼叫模型。電腦比較扣掉已見牌之後的剩餘胡張，也會模擬吃碰後的捨牌。尚未聽牌時，主要靠成組、相鄰牌與對子的簡單評分。 |
-| 開單人桌時隨機配對 | 從 Zack、Elisa、Pat、Niko、Joy、麻將之神抽三名。抽選前會排除玩家同名，含大小寫、全半形及首尾空格差異。回到同一房間保留原座位。 |
+| 神來也風格繁體 3D 立體牌面 | 連線版與練習版全面統一：修正中／發字樣（向量朱紅「中」、繁體翠綠「發」、寶藍雙層回紋「白板」），精繪筒子、索子（含一索么雞）與八張植物四季花牌（春夏秋冬 1–4 紅、梅蘭菊竹 1–4 藍），區分站立手牌（翡翠綠頂背）與平放桌牌（翡翠綠底座）。 |
+| 神來也立體四人牌桌與零晃動格線 | 紅木桌框＋翡翠綠絨布＋中央亮燈風位盤；三家暗手採立體立牌牆，吃碰槓副露前移靠桌邊；鎖定左右欄寬、中央牌池高度與 17 張手牌左對齊槽位，消除打牌時的版面晃動，並適配桌機、平板、手機直向與手機橫向滿版。 |
+| 報聽自動跟打與純前端音效配樂 | 輪到出牌或已聽牌時可自由選擇按「聽」，預覽各捨牌胡張與未見數，進入自動跟打（摸到自摸或可胡即自動暫停，不誤打不誤過）；內建 Web Audio 骨牌音效、國風五聲音階配樂與 `zh-TW` 喊牌語音，皆可獨立開關且不耗伺服器資源。 |
+| 三段電腦難度與台數結算引擎 | `mahjong.cjs` 支援「輕鬆／標準／高手」（高手採進聽距離 Shanten ＋ 有效未見進張 ＋ 尾巡／副露基本防守）；實作台灣十六張底 100／每台 20 計台（門清自摸、平胡、碰碰胡、混／清一色、大小三元、大小四喜、暗刻、正花／花槓、搶槓胡、莊家連莊拉莊）與局後神來也結算卡。 |
+| 電腦對手名單 | 從 `Zack`、`Elisa`、`Pat`、`Niko`、`Joy`、`Jensen Huang` 隨機抽三名（已移除「麻將之神」），抽選前排除玩家同名。 |
+| PWA 桌面 App 與手機橫向滿版 | 新增立體紅中圖示（`icon-192.png`、`icon-512.png`、`apple-touch-icon.png`）、`manifest.webmanifest`、`sw.js`、低調的「安裝 APP」按鈕（Android/桌機原生安裝、iOS 三步驟引導），以及手機橫向自動隱藏大頁首的滿版牌桌模式。 |
 
 ## 尚未完成與已知限制
 
-- 沒有完整台數結算、特殊胡型、公開配對或排行榜。目前的對局是按簡化桌規打單局。
-- 電腦已能數剩餘胡張，尚未做完整進聽距離、多巡規劃或牌河防守。若下一步是提升難度，優先補「離聽牌多遠」及「同距離下哪個捨牌有最多有效進張」，用固定牌例比較改前、改後的選擇，再衡量要不要加防守。
+- **ChatGPT Sites 雲端後端尚未重新發布**：本機 [site/.sites-checkout/dist/server/index.js](site/.sites-checkout/dist/server/index.js) 與 GitHub `main` 都已同步更新並通過 `check-cloud.mjs`，待在 ChatGPT／Codex 側執行一次 Sites 發布後，線上的三段難度、台數結算與 `Jensen Huang` 名單即會同步啟用。
 - 練習版保留固定題與可回放的固定牌局，還沒有做每次自動生成不同題目的出題器。
-- 雲端房間約六小時沒有狀態更新會過期。目前沒有永久戰績或帳號同步。
+- 雲端房間約六小時沒有狀態更新會過期，目前沒有永久帳號戰績同步；單人對局目前仍依賴雲端後端，未來若有離線單機需求可將 `mahjong.cjs` 移入瀏覽器本機。
 
 ## 檔案與驗證
 
-- GitHub 根目錄的 `index.html` 是連線首頁，`practice.html` 是原練習與推演入口，`online/app/` 保存連線版的前端、規則引擎、Node 本機伺服器和 Worker。
-- 本機這份工作區的 `outputs/` 是連線版的開發檔，`site/.sites-checkout/` 是 Sites 部署 checkout。兩份有重疊的檔案，改完要同步確認 GitHub Pages 的前端和 Sites 的後端都用到相容版本。
-- 本機啟動可從 GitHub 根目錄執行 `node online/app/server.cjs`，開啟 `http://localhost:8787/`。
-- 練習版在 GitHub 根目錄跑 `node check.cjs`。本工作區可先執行 `node site/.sites-checkout/build.mjs`，再用 `node --no-warnings work/check-cloud.mjs` 驗證雲端房間邏輯。
-- 上次驗證過公開 Pages 首頁、遊戲腳本、練習路徑和跨站開房；用 `zAcK` 公開開桌確認 Zack 不會入選。更動後端或跨站請求時，重測從兩個入口加入同一房間、手牌隔離、出牌同步和單人桌。
+- GitHub 根目錄的 `index.html` 是連線首頁，`practice.html` 與 `desk.css` / `desk.js` 是練習與牌局推演入口，`online/app/` 保存連線版的前端、規則引擎、Node 本機伺服器和 Worker；PWA 資源位於根目錄（`manifest.webmanifest`、`sw.js`、`icon*.png`、`apple-touch-icon.png`）。
+- 本工作區的 `outputs/`、`site/.sites-checkout/app/` 與 `repo/online/app/` 已全部同步。
+- 本機啟動連線伺服器：`node outputs/server.cjs`（`http://localhost:8787/?play=1`）。
+- 自動化驗證指令：
+  - `node work/check-app.cjs`
+  - `node work/check-game.cjs`
+  - `node site/.sites-checkout/build.mjs && node --no-warnings work/check-cloud.mjs`
+  - `node repo/check.cjs`
 
 ## 協作偏好
 
-採小步、可驗證的改動，留意 Codex 每週用量。先前使用者對大型改動設了 20% 的每週用量上限，若無法估算是否在上限內，先說明範圍再決定。網站與 GitHub 是兩個獨立的發布步驟，若任務包含上線，要核對公開頁面是否真的換版。
+採小步、可驗證的改動。網站（ChatGPT Sites）與 GitHub Pages 是兩個獨立的發布步驟，若任務包含上線，要核對公開頁面是否真的換版。
