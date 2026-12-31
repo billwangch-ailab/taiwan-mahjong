@@ -206,8 +206,9 @@ function createServer() {
         const bots = computerSeats(existing, empty);
         for (let i = 0; i < room.seats.length; i++) if (!room.seats[i] && bots.length) room.seats[i] = bots.shift();
         if (room.seats.every(Boolean)) room.game.start();
-      } else if (action === "start" && seat === room.host && room.seats.every(Boolean) && step === room.game.step &&
-        ["lobby", "finished"].includes(room.game.phase)) {
+      } else if (action === "start" && room.seats.every(Boolean) && step === room.game.step &&
+        ((room.game.phase === "lobby" && seat === room.host) ||
+         (room.game.phase === "finished" && (seat === room.host || seat === room.game.nextDealerSeat())))) {
         room.game.start();
       } else if (!room.game.act(seat, action, step)) {
         return json(response, 409, {error: "牌局已更新，或這一步目前不能做。", state: roomState(room, seat)});

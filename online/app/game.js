@@ -31,6 +31,9 @@
   let autoStep = -1;
   let lastAudioState = null;
   let settlementClosedRound = -1;
+  let shownDiceRound = -1;
+  let diceTimer = null;
+  let activeDice = null;
 
   // Audio & difficulty preferences (pure client-side Web Audio + Web Speech)
   const audioKey = "mahjong-audio-v1";
@@ -132,6 +135,9 @@
     } else if (kind === "ting") {
       playTone(783.99, 0, 0.22, 0.09);
       playTone(1046.5, 0.11, 0.36, 0.11);
+    } else if (kind === "dice") {
+      [0, 75, 145, 225, 310, 410].forEach((ms, i) =>
+        setTimeout(() => playTileClack(1.18 + (i % 3) * 0.14, 0.72 - i * 0.08), ms));
     } else if (kind === "hu") {
       [523.25, 659.25, 783.99, 880, 1046.5].forEach((f, i) => playTone(f, i * 0.075, 0.42, 0.1));
       playTone(1318.5, 0.38, 0.65, 0.09, "sine");
@@ -402,6 +408,9 @@
     resetTing();
     tingRound = -1;
     lastAudioState = null;
+    shownDiceRound = -1;
+    activeDice = null;
+    if (diceTimer) { clearTimeout(diceTimer); diceTimer = null; }
     stream?.close();
     stream = null;
     pollGeneration++;
@@ -824,8 +833,14 @@
           render();
         }));
       }
-      if (state.host === state.you) {
-        actions.append(button("再開一局", "btn primary", () => act("start")));
+      const nextDealer = state.nextDealer ?? state.dealer;
+      const canStartNext = state.you === nextDealer || state.host === state.you;
+      if (canStartNext) {
+        const label = state.you === nextDealer || session?.solo ? "🎲 擲骰開局" : "代為開局";
+        actions.append(button(label, state.you === nextDealer || session?.solo ? "btn primary" : "btn", () => {
+          settlementClosedRound = -1;
+          act("start");
+        }));
       }
     }
     if (actions.children.length) statusRow.append(actions);
@@ -867,12 +882,67 @@
     table.append(own);
 
     surface.append(table);
+    if (state.phase === "discard" && state.round !== shownDiceRound) {
+      shownDiceRound = state.round;
+      const rolled = Array.isArray(state.dice) && state.dice.length === 3
+        ? state.dice
+        : [1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6), 1 + Math.floor(Math.random() * 6)];
+      activeDice = {round: state.round, dice: rolled, dealer: state.dealer, roundWind: state.roundWind || 0};
+      playSfx("dice");
+      if (diceTimer) clearTimeout(diceTimer);
+      diceTimer = setTimeout(() => {
+        diceTimer = null;
+        activeDice = null;
+        const ov = board.querySelector(".dice-overlay");
+        if (ov) ov.remove();
+      }, 1550);
+    }
+    if (activeDice && activeDice.round === state.round && state.phase !== "finished") {
+      surface.append(renderDiceOverlay(activeDice));
+    }
     if (state.phase === "finished" && settlementClosedRound !== state.round) {
       surface.append(renderSettlement());
     }
     board.replaceChildren(surface);
     tick();
     scheduleAuto(openMeldsCount, hasHu);
+  }
+
+  const diePips = {1:[5], 2:[1,9], 3:[1,5,9], 4:[1,3,7,9], 5:[1,3,5,7,9], 6:[1,3,4,6,7,9]};
+  function renderDiceOverlay({round, dice, dealer, roundWind}) {
+    const overlay = el("div", "dice-overlay");
+    const card = el("div", "dice-card");
+    const rw = seatNames[roundWind % 4];
+    const sum = dice[0] + dice[1] + dice[2];
+    const openSeat = (dealer + sum - 1) % 4;
+    const openWind = seatNames[(openSeat - dealer + 4) % 4];
+    card.append(el("div", "dice-title", rw + "風・第 " + round + " 局 ・ 莊家：" + playerName(dealer)));
+    const row = el("div", "dice-row");
+    for (const val of dice) {
+      const die = el("span", "die face-" + val + (val === 1 || val === 4 ? " red-face" : ""));
+      die.setAttribute("aria-label", val + " 點");
+      for (const pos of diePips[val] || [5]) {
+        const pip = el("i");
+        pip.style.gridArea = Math.ceil(pos / 3) + " / " + ((pos - 1) % 3 + 1);
+        die.append(pip);
+      }
+      row.append(die);
+    }
+    card.append(row);
+    const meta = el("div", "dice-meta");
+    meta.append(
+      document.createTextNode(dice.join(" + ") + " = "),
+      el("strong", "", sum + " 點"),
+      document.createTextNode(" ・ " + openWind + "家（" + playerName(openSeat) + "）開門")
+    );
+    card.append(meta);
+    overlay.append(card);
+    overlay.addEventListener("click", () => {
+      if (diceTimer) { clearTimeout(diceTimer); diceTimer = null; }
+      activeDice = null;
+      overlay.remove();
+    });
+    return overlay;
   }
 
   function renderSettlement() {
@@ -942,17 +1012,32 @@
       card.append(grid);
     }
 
+    const nextDealer = state.nextDealer ?? (isDraw || result?.winner === state.dealer ? state.dealer : (state.dealer + 1) % 4);
+    const nextIsStreak = nextDealer === state.dealer;
+    const nextText = nextIsStreak
+      ? "下局由 " + playerName(nextDealer) + " 連莊（連" + ((state.streak || 0) + 1) + "）"
+      : "下局輪由 " + playerName(nextDealer) + " 坐莊";
     const footer = el("div", "settlement-actions");
-    footer.append(button("看牌桌", "btn", () => {
+    footer.append(el("span", "settlement-next", nextText));
+    const btns = el("div", "settlement-btns");
+    btns.append(button("看牌桌", "btn", () => {
       settlementClosedRound = state.round;
       render();
     }));
-    if (state.host === state.you) {
-      footer.append(button("再開一局", "btn primary", () => {
+    const isNextDealer = state.you === nextDealer;
+    const isHost = state.host === state.you;
+    if (isNextDealer || (isHost && session?.solo)) {
+      btns.append(button("🎲 擲骰開局", "btn primary", () => {
+        settlementClosedRound = -1;
+        act("start");
+      }));
+    } else if (isHost) {
+      btns.append(button("代為開局", "btn", () => {
         settlementClosedRound = -1;
         act("start");
       }));
     }
+    footer.append(btns);
     card.append(footer);
     overlay.append(card);
     return overlay;

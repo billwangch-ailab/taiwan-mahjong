@@ -419,9 +419,46 @@
   .score-cell .delta.pos{color:#7ef2b0}
   .score-cell .delta.neg{color:#ff9494}
   .score-cell .total{font-size:12px;font-weight:700;color:#f7dc97;font-variant-numeric:tabular-nums}
-  .settlement-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:2px}
+  .settlement-actions{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-top:2px}
+  .settlement-next{font-size:13px;font-weight:700;color:#ffe296}
+  .settlement-btns{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto}
   .settlement-actions .btn{min-height:36px;padding:5px 14px;border-radius:999px;font-weight:800;background:#0d3b2d;color:#e6f4ee;border-color:#6aa38b}
   .settlement-actions .btn.primary{background:linear-gradient(180deg,#e63940,#b31820);color:#fff9ec;border-color:#ff9c9e}
+  /* 3D Taiwanese Dice Roll Overlay (1 & 4 red pips, 2/3/5/6 black pips) */
+  .dice-overlay{
+    position:absolute;inset:0;z-index:25;display:grid;place-items:center;padding:12px;
+    background:#0416109c;backdrop-filter:blur(2px);cursor:pointer;
+    animation:diceFadeIn .18s ease-out;
+  }
+  .dice-card{
+    padding:16px 24px;border-radius:16px;text-align:center;color:#faf4e4;
+    background:linear-gradient(160deg,#18523f 0%,#0c3125 75%,#072018 100%);
+    border:2px solid #dfbc72;box-shadow:0 16px 34px #02110cc9,inset 0 1px 0 #fff1c245;
+    display:grid;gap:10px;justify-items:center;
+  }
+  .dice-title{font-size:14px;font-weight:800;color:#ffe296;letter-spacing:.04em}
+  .dice-row{display:flex;gap:12px;align-items:center;justify-content:center;padding:4px 0}
+  .die{
+    width:46px;height:46px;border-radius:10px;padding:6px;
+    display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);place-items:center;
+    background:linear-gradient(145deg,#ffffff 8%,#fbf5e7 60%,#e3d3ae 100%);
+    border:1.5px solid #d5c299;
+    box-shadow:0 5px 10px #031510a6,inset 1px 1.5px 0 #ffffff,inset -2px -2px 3px #c6b28680;
+    animation:dieTumble .55s cubic-bezier(.22,1.15,.36,1) both;
+  }
+  .die:nth-child(2){animation-delay:.06s}
+  .die:nth-child(3){animation-delay:.12s}
+  .die i{width:8px;height:8px;border-radius:50%;background:#182433;box-shadow:inset 0 1px 1px #00000066}
+  .die.red-face i{background:#cc1c24;box-shadow:inset 0 1px 1px #6e0a0e80}
+  .die.face-1 i{width:13px;height:13px}
+  .dice-meta{font-size:14px;font-weight:800;color:#f7f2e3}
+  .dice-meta strong{color:#ffd870}
+  @keyframes dieTumble{
+    0%{transform:translateY(-22px) rotate(-190deg) scale(.65);opacity:.2}
+    65%{transform:translateY(4px) rotate(14deg) scale(1.06);opacity:1}
+    100%{transform:translateY(0) rotate(0deg) scale(1);opacity:1}
+  }
+  @keyframes diceFadeIn{from{opacity:0}to{opacity:1}}
   @media(max-width:620px){
     .score-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
     .settlement-card{padding:12px}
@@ -589,7 +626,7 @@
       <button class="nav" type="button" data-mode="flash" aria-pressed="false">閃卡</button>
       <button class="nav" type="button" data-mode="errors" aria-pressed="false">錯題本</button>
       <button class="nav" type="button" data-mode="rules" aria-pressed="false">觀念庫</button>
-      <a class="nav" href="./practice.html">牌局推演</a>
+      <a class="nav" href="https://billwangch-ailab.github.io/taiwan-mahjong/practice.html">牌局推演</a>
     </nav>
   </div>
 </header>

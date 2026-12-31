@@ -172,8 +172,9 @@ async function accessRoom(request, db, code, write) {
       const bots = computerSeats(existing, empty);
       for (let i = 0; i < seats.length; i++) if (!seats[i] && bots.length) seats[i] = bots.shift();
       if (seats.every(Boolean)) game.start();
-    } else if (action === "start" && seat === room.host && seats.every(Boolean) && step === game.step &&
-        ["lobby", "finished"].includes(game.phase)) {
+    } else if (action === "start" && seats.every(Boolean) && step === game.step &&
+        ((game.phase === "lobby" && seat === room.host) ||
+         (game.phase === "finished" && (seat === room.host || seat === game.nextDealerSeat())))) {
       game.start();
     } else if (!game.act(seat, action, step)) {
       return reply({error: "牌局已更新，或這一步目前不能做。", state: stateFor(room, seat)}, 409);

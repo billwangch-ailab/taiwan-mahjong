@@ -260,6 +260,13 @@ class Mahjong {
     this.scores = [2000, 2000, 2000, 2000];
     this.settlement = null;
     this.lastReplacement = false;
+    this.dice = null;
+  }
+
+  nextDealerSeat() {
+    if (this.phase !== "finished") return this.dealer;
+    if (this.result?.kind === "draw" || this.result?.winner === this.dealer) return this.dealer;
+    return (this.dealer + 1) % 4;
   }
 
   start(wall = shuffledWall()) {
@@ -276,6 +283,7 @@ class Mahjong {
       if (this.dealer === 0) this.roundWind = ((this.roundWind || 0) + 1) % 4;
     }
     this.round++;
+    this.dice = [randomInt(6) + 1, randomInt(6) + 1, randomInt(6) + 1];
     this.wall = [...wall];
     this.players = Array.from({length: 4}, () => ({hand: [], river: [], melds: [], flowers: []}));
     this.turn = this.dealer;
@@ -502,7 +510,8 @@ class Mahjong {
     const winningHand = result?.winner !== undefined
       ? [...this.players[result.winner].hand, ...(result.from === undefined ? [] : [result.tile])]
           .sort((a, b) => tileIndex.get(a) - tileIndex.get(b)) : null;
-    return {phase, step, round, turn, dealer, streak: this.streak || 0, roundWind: this.roundWind || 0,
+    return {phase, step, round, turn, dealer, nextDealer: this.nextDealerSeat(), dice: this.dice || null,
+      streak: this.streak || 0, roundWind: this.roundWind || 0,
       scores: this.scores || [2000, 2000, 2000, 2000], result, settlement: this.settlement || null,
       players, hand, drawn, reaction, winningHand,
       options: this.choicesFor(seat), remaining: Math.max(0, this.wall.length - reserve)};
