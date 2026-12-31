@@ -166,7 +166,13 @@ async function accessRoom(request, db, code, write) {
         continue;
       }
     }
-    if (action === "start" && seat === room.host && seats.every(Boolean) && step === game.step &&
+    if (action === "start_bots" && seat === room.host && game.phase === "lobby" && step === game.step) {
+      const existing = seats.filter(Boolean).map(p => p.name);
+      const empty = seats.filter(p => !p).length;
+      const bots = computerSeats(existing, empty);
+      for (let i = 0; i < seats.length; i++) if (!seats[i] && bots.length) seats[i] = bots.shift();
+      if (seats.every(Boolean)) game.start();
+    } else if (action === "start" && seat === room.host && seats.every(Boolean) && step === game.step &&
         ["lobby", "finished"].includes(game.phase)) {
       game.start();
     } else if (!game.act(seat, action, step)) {

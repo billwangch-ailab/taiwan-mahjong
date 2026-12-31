@@ -728,10 +728,13 @@ function botAction(game, seat, difficulty = "normal") {
   return "discard:" + candidates[0].tile;
 }
 
-function computerSeats(humanName = "") {
-  const names = ["Zack", "Elisa", "Pat", "Niko", "Joy", "Jensen Huang"].filter(name =>
-    name.toLowerCase() !== humanName.normalize("NFKC").trim().toLowerCase());
-  return Array.from({length: 3}, () => ({
+function computerSeats(humanNames = "", needed = 3) {
+  const taken = (Array.isArray(humanNames) ? humanNames : [humanNames])
+    .filter(Boolean)
+    .map(name => String(name).normalize("NFKC").trim().toLowerCase());
+  const names = ["Zack", "Elisa", "Pat", "Niko", "Joey", "Jensen Huang", "Julia Roberts"]
+    .filter(name => !taken.includes(name.toLowerCase()));
+  return Array.from({length: Math.min(needed, names.length)}, () => ({
     name: names.splice(randomInt(names.length), 1)[0], bot: true
   }));
 }

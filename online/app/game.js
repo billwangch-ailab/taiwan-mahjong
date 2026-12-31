@@ -348,8 +348,14 @@
   function remember(value) {
     session = value;
     try {
-      if (value) sessionStorage.setItem(storageKey, JSON.stringify(value));
-      else sessionStorage.removeItem(storageKey);
+      if (value) {
+        const stamped = {...value, savedAt: Date.now()};
+        localStorage.setItem(storageKey, JSON.stringify(stamped));
+        sessionStorage.setItem(storageKey, JSON.stringify(stamped));
+      } else {
+        localStorage.removeItem(storageKey);
+        sessionStorage.removeItem(storageKey);
+      }
     } catch {
       // The current tab can still play if browser storage is unavailable.
     }
@@ -569,9 +575,13 @@
     });
     const actions = el("div", "actions");
     if (state.host === state.you) {
+      const full = state.seats.every(Boolean);
       const start = button("開局", "btn primary", () => act("start"));
-      start.disabled = !state.seats.every(Boolean);
+      start.disabled = !full;
       actions.append(start);
+      if (!full) {
+        actions.append(button("補電腦開局", "btn", () => act("start_bots")));
+      }
     }
     actions.append(button("離開房間", "btn", () => act("leave")));
     board.replaceChildren(seats, actions);
@@ -1112,9 +1122,13 @@
       if (!state && !busy && !requestedRoom && location.protocol !== "file:") enter(true, true);
     });
   }
-  let previous;
+  let previous = null;
   try {
-    previous = JSON.parse(sessionStorage.getItem(storageKey));
+    const raw = sessionStorage.getItem(storageKey) || localStorage.getItem(storageKey);
+    const parsed = raw ? JSON.parse(raw) : null;
+    if (parsed && (!parsed.savedAt || Date.now() - parsed.savedAt < 6 * 60 * 60 * 1000)) {
+      previous = parsed;
+    }
   } catch {
     previous = null;
   }

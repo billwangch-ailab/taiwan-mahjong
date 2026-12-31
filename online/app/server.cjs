@@ -200,7 +200,13 @@ function createServer() {
           return json(response, 200, {});
         }
       }
-      if (action === "start" && seat === room.host && room.seats.every(Boolean) && step === room.game.step &&
+      if (action === "start_bots" && seat === room.host && room.game.phase === "lobby" && step === room.game.step) {
+        const existing = room.seats.filter(Boolean).map(p => p.name);
+        const empty = room.seats.filter(p => !p).length;
+        const bots = computerSeats(existing, empty);
+        for (let i = 0; i < room.seats.length; i++) if (!room.seats[i] && bots.length) room.seats[i] = bots.shift();
+        if (room.seats.every(Boolean)) room.game.start();
+      } else if (action === "start" && seat === room.host && room.seats.every(Boolean) && step === room.game.step &&
         ["lobby", "finished"].includes(room.game.phase)) {
         room.game.start();
       } else if (!room.game.act(seat, action, step)) {
