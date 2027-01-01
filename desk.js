@@ -98,7 +98,21 @@ const BoardView = (() => {
     for (const group of player.groups) {
       const meld = el("div", "meld");
       meld.append(el("small","",group.type));
-      for (const code of group.tiles) meld.append(face(shown || group.type !== "暗槓" ? code : null));
+      let displayTiles = group.tiles;
+      if (group.type === "吃" && group.claimed && group.tiles.length === 3) {
+        const others = [];
+        let found = false;
+        for (const t of group.tiles) {
+          if (!found && t === group.claimed) found = true;
+          else others.push(t);
+        }
+        if (found && others.length === 2) displayTiles = [others[0], group.claimed, others[1]];
+      }
+      for (const [idx, code] of displayTiles.entries()) {
+        const tileNode = face(shown || group.type !== "暗槓" ? code : null);
+        if (group.type === "吃" && group.claimed && idx === 1) tileNode.classList.add("last-out");
+        meld.append(tileNode);
+      }
       rack.append(meld);
     }
     const river = el("div", "river");

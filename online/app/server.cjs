@@ -15,6 +15,7 @@ for (const [path, [file, type]] of assets) {
 
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const idleLimit = 6 * 60 * 60 * 1000;
+const botDelayFor = speed => speed === "slow" ? 1800 : speed === "fast" ? 600 : 1100;
 
 function json(response, status, value) {
   response.writeHead(status, {"Content-Type": "application/json; charset=utf-8"});
@@ -40,6 +41,7 @@ function roomState(room, seat) {
     you: seat,
     host: room.host,
     difficulty: room.difficulty || "normal",
+    speed: room.speed || "normal",
     seats: room.seats.map(player => player?.name ?? null),
     ...room.game.view(seat)
   };
@@ -72,7 +74,7 @@ function publish(room) {
       }
     }
     publish(room);
-  }, 450);
+  }, botDelayFor(room.speed));
   room.botTimer.unref();
 }
 
@@ -126,7 +128,8 @@ function createServer() {
             newCode = Array.from({length: 5}, () => alphabet[randomInt(alphabet.length)]).join("");
           } while (rooms.has(newCode));
           room = {code: newCode, seats: Array(4).fill(null), streams: new Map(), host: 0,
-            difficulty: data.difficulty === "easy" || data.difficulty === "hard" ? data.difficulty : "normal"};
+            difficulty: data.difficulty === "easy" || data.difficulty === "hard" ? data.difficulty : "normal",
+            speed: data.speed === "slow" || data.speed === "fast" ? data.speed : "normal"};
           room.game = new Mahjong(() => publish(room));
           rooms.set(newCode, room);
         }
@@ -196,6 +199,14 @@ function createServer() {
         const next = action.slice(11);
         if (next === "easy" || next === "normal" || next === "hard") {
           room.difficulty = next;
+          publish(room);
+          return json(response, 200, {});
+        }
+      }
+      if (action.startsWith("speed:") && seat === room.host) {
+        const next = action.slice(6);
+        if (next === "slow" || next === "normal" || next === "fast") {
+          room.speed = next;
           publish(room);
           return json(response, 200, {});
         }

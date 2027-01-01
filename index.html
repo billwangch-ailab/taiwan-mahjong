@@ -290,6 +290,8 @@
   .meld-group .tiles{gap:2px;flex-wrap:nowrap}
   .meld-group .tile{--tile-width:23px;--tile-height:33px;--tile-depth:4px;--tile-crown:3px}
   .seat-left .meld-group .tile,.seat-right .meld-group .tile{--tile-width:20px;--tile-height:29px;--tile-depth:4px;--tile-crown:2px}
+  .meld-group .tile.eaten-tile{outline:1.5px solid #ffd870;outline-offset:0}
+  .meld-group .tile.eaten-tile::before{background:linear-gradient(155deg,#fffef6 0%,#fdf2cf 68%,#ebd292 100%);border-color:#d8b36d}
   .meld-group .tile.back::before{background:linear-gradient(150deg,#3db27c 0%,#1a7e53 56%,#0d4d32 100%);border-color:#78d2a6;box-shadow:inset 1px 1px 0 #8ee9bd,inset -1px -1.5px 2px #09352299,0 2px 0 #0a3c27}
   .flower-tray{display:inline-flex;align-items:center;gap:3px;padding:2px 5px;border-radius:7px;background:#06231a59;border:1px solid #e6d19a2b}
   .flower-tray .tiles{gap:3px}
@@ -345,6 +347,18 @@
   .game-buttons .btn.primary{
     background:linear-gradient(180deg,#e63940,#b31820);color:#fff9ec;border-color:#ff9c9e;
     box-shadow:0 0 14px #e6394088,0 3px 8px #041a14a6;
+  }
+  .game-buttons .btn.hu-btn{
+    min-height:48px;padding:8px 28px;font-size:21px;font-weight:900;letter-spacing:.1em;
+    background:linear-gradient(180deg,#ff4b4b 0%,#d11820 62%,#990d14 100%);
+    color:#fffbe6;border:2px solid #ffe08a;
+    text-shadow:0 2px 4px #5c060a;
+    box-shadow:0 0 0 3px #ffd87066,0 0 22px #ff3b3bcc,0 5px 12px #041a14b8;
+    animation:huPulse 1.05s ease-in-out infinite;
+  }
+  @keyframes huPulse{
+    0%,100%{transform:scale(1);box-shadow:0 0 0 3px #ffd87066,0 0 20px #ff3b3bcc,0 5px 12px #041a14b8}
+    50%{transform:scale(1.06);box-shadow:0 0 0 6px #ffd870aa,0 0 30px #ff5454ee,0 7px 16px #041a14c8}
   }
   .game-buttons .btn.pass-btn{background:#0b382cd6;color:#d6e9e0;border-color:#8cb8a666}
   .game-buttons .btn.ting-btn{
@@ -605,6 +619,7 @@
     body.mode-game .game-status-row{min-height:28px;gap:4px 8px}
     body.mode-game .game-turn{padding:3px 9px;font-size:12px}
     body.mode-game .game-buttons .btn{min-height:26px;padding:2px 10px;font-size:12px}
+    body.mode-game .game-buttons .btn.hu-btn{min-height:36px;padding:4px 18px;font-size:17px}
     body.mode-game .own-melds .meld-group .tile{--tile-width:20px;--tile-height:28px;--tile-depth:3px;--tile-crown:2px}
     body.mode-game .hand-tray{
       --hand-w:clamp(30px,4.85cqw,38px);
@@ -670,6 +685,13 @@
               <option value="easy">輕鬆</option>
               <option value="normal" selected>標準</option>
               <option value="hard">高手</option>
+            </select>
+          </label>
+          <label class="tool-select" id="speed-wrap">速度
+            <select id="bot-speed" aria-label="電腦出牌速度">
+              <option value="slow">慢</option>
+              <option value="normal" selected>標準</option>
+              <option value="fast">快</option>
             </select>
           </label>
           <button class="btn toggle-btn" type="button" id="toggle-sfx" aria-pressed="true">音效 開</button>

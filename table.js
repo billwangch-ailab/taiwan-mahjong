@@ -235,7 +235,7 @@ const Table = (() => {
     const player = game.players[seat];
     game.players[from].river.pop();
     take.forEach(t => remove(player.hand, t));
-    player.groups.push({type, tiles:sort([...take, tile]), from});
+    player.groups.push({type, tiles:sort([...take, tile]), from, ...(type === "吃" ? {claimed: tile} : {})});
     game.turn = seat;
     game.phase = type === "明槓" ? "replace" : "discard";
     game.blocked = type === "明槓" ? [] : [tile];

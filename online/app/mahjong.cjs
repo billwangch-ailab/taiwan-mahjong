@@ -13,6 +13,7 @@ const nextSeat = (seat, distance = 1) => (seat + distance) % 4;
 const count = (hand, tile) => hand.filter(candidate => candidate === tile).length;
 const reserve = 16;
 const responseTime = 12_000;
+const huResponseTime = 25_000;
 
 function shuffledWall() {
   const wall = [...tiles.flatMap(tile => [tile, tile, tile, tile]), ...flowers];
@@ -368,7 +369,9 @@ class Mahjong {
 
   beginReaction(from, tile, rob = false) {
     const options = this.players.map((_, seat) => this.reactionOptions(seat, from, tile, rob));
-    this.pending = {from, tile, rob, options, choices: new Map(), deadline: Date.now() + responseTime};
+    const hasHuOption = options.some(list => list.some(option => option.kind === "hu"));
+    const waitMs = hasHuOption ? huResponseTime : responseTime;
+    this.pending = {from, tile, rob, options, choices: new Map(), deadline: Date.now() + waitMs};
     this.advance("respond");
     if (!options.some(list => list.length)) {
       this.resolveReaction();
@@ -378,7 +381,7 @@ class Mahjong {
       this.timer = setTimeout(() => {
         this.resolveReaction();
         this.onChange();
-      }, responseTime);
+      }, waitMs);
       this.timer.unref();
     }
   }
@@ -413,7 +416,7 @@ class Mahjong {
     const player = this.players[seat];
     const used = claim.used ?? claim.tiles.slice(1);
     for (const candidate of used) this.remove(player.hand, candidate);
-    player.melds.push({kind: claim.kind, tiles: claim.tiles, from});
+    player.melds.push({kind: claim.kind, tiles: claim.tiles, from, ...(claim.kind === "chi" ? {claimed: tile} : {})});
     if (claim.kind === "kong") {
       this.draw(seat, true);
       return;

@@ -1,7 +1,7 @@
 // The build prepends the shared engine and the two browser assets to this module.
 const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 const roomLifetime = 6 * 60 * 60 * 1000;
-const botDelay = 400;
+const botDelayFor = speed => speed === "slow" ? 1800 : speed === "fast" ? 600 : 1100;
 const headers = {"Cache-Control": "no-store", "Referrer-Policy": "no-referrer",
   "X-Content-Type-Options": "nosniff"};
 
@@ -47,15 +47,16 @@ function unpack(row) {
   return {code: row.code, revision: row.revision, ...fields, game};
 }
 
-function pack({host, seats, game, botAt, difficulty}) {
+function pack({host, seats, game, botAt, difficulty, speed}) {
   const {onChange, timer, pending, ...fields} = game;
   const response = pending && {...pending, choices: [...pending.choices]};
-  return JSON.stringify({host, seats, botAt, difficulty: difficulty || "normal", game: {...fields, pending: response}});
+  return JSON.stringify({host, seats, botAt, difficulty: difficulty || "normal",
+    speed: speed || "normal", game: {...fields, pending: response}});
 }
 
 function stateFor(room, seat) {
   return {code: room.code, revision: room.revision, you: seat, host: room.host,
-    difficulty: room.difficulty || "normal",
+    difficulty: room.difficulty || "normal", speed: room.speed || "normal",
     seats: room.seats.map(player => player?.name ?? null), ...room.game.view(seat)};
 }
 
@@ -74,9 +75,10 @@ async function saveRoom(db, room) {
 
 function updateBots(room, now) {
   const {game, seats} = room;
+  const delay = botDelayFor(room.speed);
   if (game.phase === "respond" && game.pending.deadline <= now) {
     game.resolveReaction();
-    room.botAt = now + botDelay;
+    room.botAt = now + delay;
     return true;
   }
   if (now < room.botAt) return false;
@@ -84,7 +86,7 @@ function updateBots(room, now) {
     if (!seats[seat]?.bot) continue;
     const action = botAction(game, seat, room.difficulty || "normal");
     if (action && game.act(seat, action, game.step)) {
-      room.botAt = now + botDelay;
+      room.botAt = now + delay;
       return true;
     }
   }
@@ -103,6 +105,7 @@ async function enter(request, db) {
     const game = new Mahjong();
     const now = Date.now();
     const difficulty = data.difficulty === "easy" || data.difficulty === "hard" ? data.difficulty : "normal";
+    const speed = data.speed === "slow" || data.speed === "fast" ? data.speed : "normal";
     if (data.solo === true) {
       seats.splice(1, 3, ...computerSeats(name));
       game.start();
@@ -110,7 +113,7 @@ async function enter(request, db) {
     await db.prepare("DELETE FROM rooms WHERE touched < ?").bind(now - roomLifetime).run();
     for (let attempt = 0; attempt < 6; attempt++) {
       const newCode = Array.from({length: 5}, () => alphabet[randomInt(alphabet.length)]).join("");
-      const room = {code: newCode, revision: 0, host: 0, seats, game, botAt: now + botDelay, difficulty};
+      const room = {code: newCode, revision: 0, host: 0, seats, game, botAt: now + botDelayFor(speed), difficulty, speed};
       const created = await db.prepare(
         "INSERT OR IGNORE INTO rooms (code, revision, data, touched) VALUES (?, 0, ?, ?)"
       ).bind(newCode, pack(room), now).run();
@@ -166,6 +169,14 @@ async function accessRoom(request, db, code, write) {
         continue;
       }
     }
+    if (action.startsWith("speed:") && seat === room.host) {
+      const next = action.slice(6);
+      if (next === "slow" || next === "normal" || next === "fast") {
+        room.speed = next;
+        if (await saveRoom(db, room)) return reply({state: stateFor(room, seat)});
+        continue;
+      }
+    }
     if (action === "start_bots" && seat === room.host && game.phase === "lobby" && step === game.step) {
       const existing = seats.filter(Boolean).map(p => p.name);
       const empty = seats.filter(p => !p).length;
@@ -179,7 +190,7 @@ async function accessRoom(request, db, code, write) {
     } else if (!game.act(seat, action, step)) {
       return reply({error: "牌局已更新，或這一步目前不能做。", state: stateFor(room, seat)}, 409);
     }
-    room.botAt = now + botDelay;
+    room.botAt = now + botDelayFor(room.speed);
     if (await saveRoom(db, room)) return reply({state: stateFor(room, seat)});
   }
   return bad("牌桌正在同步，請再試一次。", 409);

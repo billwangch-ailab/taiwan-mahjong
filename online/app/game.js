@@ -34,10 +34,12 @@
   let shownDiceRound = -1;
   let diceTimer = null;
   let activeDice = null;
+  let alertedHuStep = -1;
 
-  // Audio & difficulty preferences (pure client-side Web Audio + Web Speech)
+  // Audio, difficulty & speed preferences (pure client-side Web Audio + Web Speech)
   const audioKey = "mahjong-audio-v1";
   const diffKey = "mahjong-difficulty-v1";
+  const speedKey = "mahjong-speed-v1";
   const audioPrefs = {sfx: true, voice: true, bgm: false};
   try {
     const savedAudio = JSON.parse(localStorage.getItem(audioKey));
@@ -47,6 +49,11 @@
   try {
     const savedDiff = localStorage.getItem(diffKey);
     if (savedDiff === "easy" || savedDiff === "normal" || savedDiff === "hard") difficulty = savedDiff;
+  } catch {}
+  let botSpeed = "normal";
+  try {
+    const savedSpeed = localStorage.getItem(speedKey);
+    if (savedSpeed === "slow" || savedSpeed === "normal" || savedSpeed === "fast") botSpeed = savedSpeed;
   } catch {}
 
   let audioCtx = null;
@@ -138,6 +145,10 @@
     } else if (kind === "dice") {
       [0, 75, 145, 225, 310, 410].forEach((ms, i) =>
         setTimeout(() => playTileClack(1.18 + (i % 3) * 0.14, 0.72 - i * 0.08), ms));
+    } else if (kind === "huReady") {
+      playTone(880, 0, 0.16, 0.11);
+      playTone(1174.66, 0.1, 0.22, 0.12);
+      playTone(1318.5, 0.2, 0.34, 0.12);
     } else if (kind === "hu") {
       [523.25, 659.25, 783.99, 880, 1046.5].forEach((f, i) => playTone(f, i * 0.075, 0.42, 0.1));
       playTone(1318.5, 0.38, 0.65, 0.09, "sine");
@@ -534,7 +545,7 @@
     }
     try {
       const result = await send("/api/rooms", {
-        name: nickname.value.trim() || "玩家", code: create ? "" : code, solo, difficulty
+        name: nickname.value.trim() || "玩家", code: create ? "" : code, solo, difficulty, speed: botSpeed
       });
       state = result.state;
       revision = state.revision ?? -1;
@@ -626,14 +637,35 @@
     return tray;
   }
 
+  function meldStrip(meld) {
+    let tiles = meld.tiles;
+    let eatenIdx = -1;
+    if (meld.kind === "chi" && meld.claimed && tiles.length === 3) {
+      const others = [];
+      let found = false;
+      for (const t of tiles) {
+        if (!found && t === meld.claimed) found = true;
+        else others.push(t);
+      }
+      if (found && others.length === 2) {
+        tiles = [others[0], meld.claimed, others[1]];
+        eatenIdx = 1;
+      }
+    }
+    const group = tileStrip(tiles);
+    if (eatenIdx >= 0 && group.children[eatenIdx]) {
+      group.children[eatenIdx].classList.add("eaten-tile");
+    }
+    group.setAttribute("aria-label", labels[meld.kind]);
+    return group;
+  }
+
   function meldsView(melds, className = "seat-melds") {
     if (!melds.length) return null;
     const wrap = el("div", className);
     melds.forEach(meld => {
       const box = el("div", "meld-group");
-      const group = tileStrip(meld.tiles);
-      group.setAttribute("aria-label", labels[meld.kind]);
-      box.append(group);
+      box.append(meldStrip(meld));
       wrap.append(box);
     });
     return wrap;
@@ -688,6 +720,7 @@
   function scheduleAuto(openMeldsCount, hasHu) {
     clearAuto();
     if (!tingActive || busy || hasHu || autoStep === state.step) return;
+    const autoDelay = botSpeed === "slow" ? 1150 : botSpeed === "fast" ? 550 : 850;
     if (state.phase === "discard" && state.turn === state.you) {
       const candidate = state.drawn && state.hand.includes(state.drawn) ? state.drawn : null;
       if (!candidate) {
@@ -704,17 +737,19 @@
       autoTimer = setTimeout(() => {
         autoTimer = null;
         if (!tingActive || !state || state.step !== step || busy) return;
+        if (state.options.some(o => o.kind === "hu")) return;
         autoStep = step;
         act("discard:" + candidate);
-      }, 650);
+      }, autoDelay);
     } else if (state.phase === "respond" && state.options.some(o => o.id === "pass")) {
       const step = state.step;
       autoTimer = setTimeout(() => {
         autoTimer = null;
         if (!tingActive || !state || state.step !== step || busy) return;
+        if (state.options.some(o => o.kind === "hu")) return;
         autoStep = step;
         act("pass");
-      }, 450);
+      }, 600);
     }
   }
 
@@ -795,10 +830,18 @@
       status.append(timer);
     }
     statusRow.append(status);
+    if (hasHu && alertedHuStep !== state.step) {
+      alertedHuStep = state.step;
+      playSfx("huReady");
+      if (tingActive) speak(state.phase === "discard" ? "自摸" : "可以胡");
+    }
     const actions = el("div", "actions game-buttons");
     for (const option of state.options) {
-      const label = labels[option.kind] + (option.tiles ? " " + option.tiles.map(tileName).join("・") : "");
-      const cls = option.kind === "hu" ? "btn primary" : option.kind === "pass" ? "btn pass-btn" : "btn";
+      const isHu = option.kind === "hu";
+      const label = isHu
+        ? (state.phase === "discard" ? "自摸胡！" : "胡！")
+        : labels[option.kind] + (option.tiles ? " " + option.tiles.map(tileName).join("・") : "");
+      const cls = isHu ? "btn primary hu-btn" : option.kind === "pass" ? "btn pass-btn" : "btn";
       actions.append(button(label, cls, () => {
         clearAuto();
         if (option.kind !== "hu" && option.kind !== "pass") tingActive = false;
@@ -963,7 +1006,7 @@
     if (!isDraw && result?.winner !== undefined) {
       const winnerPlayer = state.players[result.winner];
       const tilesBox = el("div", "settlement-tiles");
-      for (const meld of winnerPlayer.melds) tilesBox.append(tileStrip(meld.tiles));
+      for (const meld of winnerPlayer.melds) tilesBox.append(meldStrip(meld));
       if (state.winningHand) {
         const handStrip = tileStrip(state.winningHand);
         let marked = false;
@@ -1068,7 +1111,12 @@
       difficulty = state.difficulty;
       $("bot-difficulty").value = difficulty;
     }
+    if (state.speed && $("bot-speed")) {
+      botSpeed = state.speed;
+      $("bot-speed").value = botSpeed;
+    }
     $("difficulty-wrap").hidden = !isSolo;
+    $("speed-wrap").hidden = !isSolo && state.phase === "lobby";
     $("new-solo").hidden = !isSolo && state.phase === "lobby";
     $("open-lobby").textContent = isSolo ? "多人開房" : "回大廳";
     $("room-invite").hidden = isSolo || state.phase !== "lobby";
@@ -1093,6 +1141,21 @@
             {step: state.step, action: "difficulty:" + difficulty}, session.token);
         } catch {
           // Older backend revisions still apply difficulty on next solo table.
+        }
+      }
+    });
+  }
+  if ($("bot-speed")) {
+    $("bot-speed").value = botSpeed;
+    $("bot-speed").addEventListener("change", async event => {
+      botSpeed = event.target.value;
+      try { localStorage.setItem(speedKey, botSpeed); } catch {}
+      if (state && state.host === state.you && state.phase !== "lobby") {
+        try {
+          await send("/api/rooms/" + state.code + "/action",
+            {step: state.step, action: "speed:" + botSpeed}, session.token);
+        } catch {
+          // Older backend revisions still apply speed on next room or after Sites redeploy.
         }
       }
     });
