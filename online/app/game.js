@@ -1207,6 +1207,21 @@
     });
     document.addEventListener("fullscreenchange", syncFs);
   }
+  const toolsBtn = $("toggle-tools");
+  if (toolsBtn) {
+    toolsBtn.addEventListener("click", () => {
+      const open = document.body.classList.toggle("show-tools");
+      toolsBtn.setAttribute("aria-pressed", String(open));
+      toolsBtn.textContent = open ? "✕ 關閉" : "⚙ 設定";
+    });
+    board.addEventListener("pointerdown", () => {
+      if (document.body.classList.contains("show-tools")) {
+        document.body.classList.remove("show-tools");
+        toolsBtn.setAttribute("aria-pressed", "false");
+        toolsBtn.textContent = "⚙ 設定";
+      }
+    });
+  }
   const navBtn = $("toggle-nav");
   if (navBtn) {
     navBtn.addEventListener("click", () => {
