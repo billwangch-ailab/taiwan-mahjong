@@ -449,7 +449,7 @@
   }
 
   async function poll(generation) {
-    if (generation !== pollGeneration) return;
+    if (generation !== pollGeneration || document.hidden) return;
     try {
       const response = await fetch(api + "/api/rooms/" + session.code + "/state", {
         headers: {Authorization: "Bearer " + session.token},
@@ -472,7 +472,10 @@
     } catch {
       if (generation === pollGeneration) connectionText("重新連線中…");
     }
-    if (generation === pollGeneration) setTimeout(() => poll(generation), 850);
+    if (generation === pollGeneration && !document.hidden) {
+      const wait = state?.phase === "finished" || state?.phase === "lobby" ? 1800 : 950;
+      setTimeout(() => poll(generation), wait);
+    }
   }
 
   function connect() {
@@ -1186,7 +1189,10 @@
   }, {once: true});
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) stopBgm();
-    else if (audioPrefs.bgm) startBgm();
+    else {
+      if (audioPrefs.bgm) startBgm();
+      if (hosted && session) poll(++pollGeneration);
+    }
   });
   // Fullscreen & mobile landscape menu toggle
   const fsBtn = $("toggle-fullscreen");
