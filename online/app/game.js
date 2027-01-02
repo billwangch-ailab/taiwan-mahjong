@@ -27,6 +27,7 @@
   let tingActive = false;
   let pickingTing = false;
   let tingRound = -1;
+  let autoPlay = false;
   let autoTimer = null;
   let autoStep = -1;
   let lastAudioState = null;
@@ -417,6 +418,7 @@
 
   function backToLobby(message) {
     resetTing();
+    autoPlay = false;
     tingRound = -1;
     lastAudioState = null;
     shownDiceRound = -1;
@@ -712,18 +714,105 @@
       return playerName(from) + (rob ? "加槓 " : "打出 ") + tileName(tile);
     }
     if (state.turn === state.you) {
+      if (autoPlay) {
+        return state.drawn ? "🤖 自動代打中 ・ 摸到" + tileName(state.drawn) + "…" : "🤖 自動代打中…";
+      }
       if (tingActive && !state.options.some(o => o.kind === "hu")) {
         return state.drawn ? "自動跟打中 ・ 摸到" + tileName(state.drawn) + "…" : "自動跟打中…";
       }
       return state.drawn ? "你摸到" + tileName(state.drawn) + "，請選一張捨牌" : "輪到你出牌";
     }
-    return "輪到 " + playerName(state.turn) + " 出牌";
+    return (autoPlay ? "🤖 代打中 ・ " : "") + "輪到 " + playerName(state.turn) + " 出牌";
+  }
+
+  function chooseAutoDiscard(hand, openMeldsCount) {
+    const dw = discardWaitsFor(hand, openMeldsCount);
+    if (dw.size) {
+      let bestTile = null;
+      let bestScore = -1;
+      for (const [tile, waits] of dw) {
+        const total = waits.reduce((s, w) => s + unseenLeft(w, tile), 0);
+        if (total > bestScore) { bestScore = total; bestTile = tile; }
+      }
+      if (bestTile) return bestTile;
+    }
+    const counts = new Map();
+    for (const t of hand) counts.set(t, (counts.get(t) || 0) + 1);
+    let worstTile = hand[hand.length - 1];
+    let worstKeep = Infinity;
+    for (const tile of counts.keys()) {
+      let keep = (counts.get(tile) - 1) * 6;
+      const idx = tileIndex.get(tile);
+      if (idx < 27) {
+        const suitStart = Math.floor(idx / 9) * 9;
+        for (const d of [-2, -1, 1, 2]) {
+          const n = idx + d;
+          if (n >= suitStart && n < suitStart + 9) {
+            keep += (counts.get(tileUnits[n]) || 0) * (Math.abs(d) === 1 ? 3 : 1.5);
+          }
+        }
+        const col = idx % 9;
+        if (col === 0 || col === 8) keep -= 1.2;
+      } else {
+        keep -= 3;
+      }
+      if (keep < worstKeep) { worstKeep = keep; worstTile = tile; }
+    }
+    return worstTile;
+  }
+
+  function chooseAutoRespond(options, hand, openMeldsCount) {
+    const hu = options.find(o => o.kind === "hu");
+    if (hu) return hu.id;
+    let bestId = "pass";
+    let bestWaits = 0;
+    for (const opt of options) {
+      if (opt.kind !== "pong" && opt.kind !== "chi") continue;
+      const used = opt.used || (opt.tiles ? opt.tiles.slice(1) : []);
+      const rest = [...hand];
+      let valid = true;
+      for (const u of used) {
+        const idx = rest.indexOf(u);
+        if (idx < 0) { valid = false; break; }
+        rest.splice(idx, 1);
+      }
+      if (!valid) continue;
+      const dw = discardWaitsFor(rest, openMeldsCount + 1);
+      for (const [d, waits] of dw) {
+        const total = waits.reduce((s, w) => s + unseenLeft(w, d), 0);
+        if (total > bestWaits) { bestWaits = total; bestId = opt.id; }
+      }
+    }
+    return bestId;
   }
 
   function scheduleAuto(openMeldsCount, hasHu) {
     clearAuto();
-    if (!tingActive || busy || hasHu || autoStep === state.step) return;
-    const autoDelay = botSpeed === "slow" ? 1150 : botSpeed === "fast" ? 550 : 850;
+    if (busy || autoStep === state.step) return;
+    const autoDelay = botSpeed === "slow" ? 1150 : botSpeed === "fast" ? 500 : 800;
+    if (autoPlay) {
+      if (state.phase === "discard" && state.turn === state.you) {
+        const step = state.step;
+        const choice = hasHu ? "hu" : "discard:" + chooseAutoDiscard(state.hand, openMeldsCount);
+        autoTimer = setTimeout(() => {
+          autoTimer = null;
+          if (!autoPlay || !state || state.step !== step || busy) return;
+          autoStep = step;
+          act(choice);
+        }, hasHu ? 500 : autoDelay);
+      } else if (state.phase === "respond" && state.options.length) {
+        const step = state.step;
+        const choice = chooseAutoRespond(state.options, state.hand, openMeldsCount);
+        autoTimer = setTimeout(() => {
+          autoTimer = null;
+          if (!autoPlay || !state || state.step !== step || busy) return;
+          autoStep = step;
+          act(choice);
+        }, hasHu ? 500 : 650);
+      }
+      return;
+    }
+    if (!tingActive || hasHu) return;
     if (state.phase === "discard" && state.turn === state.you) {
       const candidate = state.drawn && state.hand.includes(state.drawn) ? state.drawn : null;
       if (!candidate) {
@@ -852,22 +941,37 @@
       }));
     }
     if (state.phase === "discard" || state.phase === "respond") {
-      if (tingActive) {
-        actions.append(button("取消自動", "btn ting-btn active", () => {
+      if (autoPlay) {
+        actions.append(button("✕ 取消代打", "btn auto-btn active", () => {
           clearAuto();
-          tingActive = false;
+          autoPlay = false;
           render();
         }));
-      } else if (canDiscard && !hasHu && discardWaits.size) {
-        actions.append(button(pickingTing ? "取消聽" : "聽", "btn ting-btn" + (pickingTing ? " active" : ""), () => {
-          pickingTing = !pickingTing;
-          render();
-        }));
-      } else if (!canDiscard && !hasHu && currentWaits.length) {
-        actions.append(button("聽（自動跟打）", "btn ting-btn", () => {
-          tingActive = true;
-          playSfx("ting");
-          speak("聽");
+      } else {
+        if (tingActive) {
+          actions.append(button("取消自動", "btn ting-btn active", () => {
+            clearAuto();
+            tingActive = false;
+            render();
+          }));
+        } else if (canDiscard && !hasHu && discardWaits.size) {
+          actions.append(button(pickingTing ? "取消聽" : "聽", "btn ting-btn" + (pickingTing ? " active" : ""), () => {
+            pickingTing = !pickingTing;
+            render();
+          }));
+        } else if (!canDiscard && !hasHu && currentWaits.length) {
+          actions.append(button("聽（自動跟打）", "btn ting-btn", () => {
+            tingActive = true;
+            playSfx("ting");
+            speak("聽");
+            render();
+          }));
+        }
+        actions.append(button("🤖 代打", "btn auto-btn", () => {
+          clearAuto();
+          pickingTing = false;
+          autoPlay = true;
+          autoStep = -1;
           render();
         }));
       }
@@ -893,8 +997,8 @@
     own.append(statusRow);
 
     if (state.winningHand && settlementClosedRound === state.round) own.append(tileStrip(state.winningHand, "winning-hand"));
-    const tray = el("div", "hand-tray" + (tingActive ? " ting-locked" : ""));
-    const allowPick = canDiscard && (!tingActive || hasHu);
+    const tray = el("div", "hand-tray" + (tingActive || autoPlay ? " ting-locked" : ""));
+    const allowPick = canDiscard && !autoPlay && (!tingActive || hasHu);
     const onDiscard = allowPick ? code => {
       clearAuto();
       if (pickingTing) {

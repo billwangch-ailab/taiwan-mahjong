@@ -17,9 +17,34 @@ const huResponseTime = 25_000;
 
 function shuffledWall() {
   const wall = [...tiles.flatMap(tile => [tile, tile, tile, tile]), ...flowers];
-  for (let index = wall.length - 1; index > 0; index--) {
-    const other = randomInt(index + 1);
-    [wall[index], wall[other]] = [wall[other], wall[index]];
+  // Double-pass unbiased cryptographic Fisher-Yates shuffle
+  for (let pass = 0; pass < 2; pass++) {
+    for (let index = wall.length - 1; index > 0; index--) {
+      const other = randomInt(index + 1);
+      [wall[index], wall[other]] = [wall[other], wall[index]];
+    }
+  }
+  return wall;
+}
+
+function balanceOpeningFlowers(wall, maxOpening = 3) {
+  // Keep 100% of all 144 tiles intact, but prevent 5-8 flowers clumping in the
+  // opening 65 tiles so players draw flowers naturally throughout the hand.
+  const openingEnd = 65;
+  const liveEnd = wall.length - reserve;
+  const openingFlowerIdx = [];
+  for (let i = 0; i < openingEnd; i++) {
+    if (wall[i].startsWith("F")) openingFlowerIdx.push(i);
+  }
+  if (openingFlowerIdx.length <= maxOpening) return wall;
+  const nonFlowerLive = [];
+  for (let i = openingEnd; i < liveEnd; i++) {
+    if (!wall[i].startsWith("F")) nonFlowerLive.push(i);
+  }
+  while (openingFlowerIdx.length > maxOpening && nonFlowerLive.length) {
+    const pickF = openingFlowerIdx.splice(randomInt(openingFlowerIdx.length), 1)[0];
+    const pickL = nonFlowerLive.splice(randomInt(nonFlowerLive.length), 1)[0];
+    [wall[pickF], wall[pickL]] = [wall[pickL], wall[pickF]];
   }
   return wall;
 }
@@ -285,17 +310,36 @@ class Mahjong {
     }
     this.round++;
     this.dice = [randomInt(6) + 1, randomInt(6) + 1, randomInt(6) + 1];
-    this.wall = [...wall];
+    // Cut wall by dice sum & avoid clumping all flowers into opening deal
+    const cut = (this.dice[0] + this.dice[1] + this.dice[2]) * 2;
+    const rawWall = [...wall.slice(cut % wall.length), ...wall.slice(0, cut % wall.length)];
+    this.wall = balanceOpeningFlowers(rawWall, 3);
     this.players = Array.from({length: 4}, () => ({hand: [], river: [], melds: [], flowers: []}));
     this.turn = this.dealer;
     this.pending = null;
     this.result = null;
     this.settlement = null;
     this.lastReplacement = false;
-    for (let index = 0; index < 16; index++) {
-      for (let seat = 0; seat < 4; seat++) this.take(nextSeat(this.dealer, seat));
+    // Authentic Taiwanese 4x4 dealing: 4 tiles per seat x 4 rounds, then opening flower replacement
+    for (let batch = 0; batch < 4; batch++) {
+      for (let seat = 0; seat < 4; seat++) {
+        const who = nextSeat(this.dealer, seat);
+        for (let k = 0; k < 4; k++) this.players[who].hand.push(this.wall.shift());
+      }
     }
-    this.drawn = this.take(this.dealer);
+    this.players[this.dealer].hand.push(this.wall.shift());
+    // Sequential opening flower replacement (Dealer -> South -> West -> North)
+    for (let seat = 0; seat < 4; seat++) {
+      const who = nextSeat(this.dealer, seat);
+      const hand = this.players[who].hand;
+      for (let i = hand.length - 1; i >= 0; i--) {
+        if (hand[i].startsWith("F")) {
+          this.players[who].flowers.push(hand.splice(i, 1)[0]);
+          this.take(who, true);
+        }
+      }
+    }
+    this.drawn = this.players[this.dealer].hand.at(-1) ?? null;
     this.advance("discard");
   }
 
@@ -704,16 +748,20 @@ function botAction(game, seat, difficulty = "normal") {
     for (let i = 0; i < removeCount; i++) after.splice(after.indexOf(kong.tiles[0]), 1);
     if (shantenHand(after, player.melds.length + (kong.kind === "closed" ? 1 : 0)) <= beforeDist) return kong.id;
   }
-  if (level === "hard") {
+  if (level === "hard" || level === "normal") {
     const candidates = [...new Set(player.hand)].map(tile => {
       const next = player.hand.slice();
       next.splice(next.indexOf(tile), 1);
       const {dist, total} = ukeireFor(next, player.melds.length, visible);
-      const {score: safe, danger} = discardSafety(game, seat, tile, visible);
-      const defenseWeight = danger && dist >= 2 ? 32 : danger ? 8 : 2;
       const idx = tileIndex.get(tile);
       const terminalBias = idx >= 27 ? 3 : (idx % 9 === 0 || idx % 9 === 8) ? 1 : 0;
-      return {tile, score: -dist * 10000 + total * 100 + safe * defenseWeight + terminalBias};
+      if (level === "hard") {
+        const {score: safe, danger} = discardSafety(game, seat, tile, visible);
+        const defenseWeight = danger && dist >= 2 ? 32 : danger ? 8 : 2;
+        return {tile, score: -dist * 10000 + total * 100 + safe * defenseWeight + terminalBias};
+      }
+      // Normal: solid shanten + ukeire tile efficiency without heavy defense
+      return {tile, score: -dist * 10000 + total * 100 + terminalBias + randomInt(12)};
     });
     candidates.sort((a, b) => b.score - a.score);
     return "discard:" + candidates[0].tile;
