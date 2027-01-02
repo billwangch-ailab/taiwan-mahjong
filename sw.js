@@ -1,4 +1,4 @@
-const CACHE = "taiwan-mahjong-pwa-v1";
+const CACHE = "taiwan-mahjong-pwa-v2";
 const SHELL = ["./", "./index.html", "./practice.html", "./desk.css", "./desk.js", "./online/app/game.js", "./manifest.webmanifest", "./icon-192.png"];
 
 self.addEventListener("install", event => {
@@ -18,7 +18,7 @@ self.addEventListener("fetch", event => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith(
-    fetch(event.request).then(response => {
+    fetch(event.request, {cache: "no-cache"}).then(response => {
       if (response.ok) {
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
