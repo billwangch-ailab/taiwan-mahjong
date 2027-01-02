@@ -81,6 +81,12 @@ function updateBots(room, now) {
     room.botAt = now + delay;
     return true;
   }
+  if (game.phase === "discard" && game.turnDeadline && now >= game.turnDeadline && !seats[game.turn]?.bot) {
+    if (game.autoTimeout(now)) {
+      room.botAt = now + delay;
+      return true;
+    }
+  }
   if (now < room.botAt) return false;
   for (let seat = 0; seat < seats.length; seat++) {
     if (!seats[seat]?.bot) continue;

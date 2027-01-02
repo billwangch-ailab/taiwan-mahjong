@@ -715,18 +715,18 @@
     }
     if (state.turn === state.you) {
       if (autoPlay) {
-        return state.drawn ? "🤖 自動代打中 ・ 摸到" + tileName(state.drawn) + "…" : "🤖 自動代打中…";
+        return state.drawn ? "代打中 ・ 摸到" + tileName(state.drawn) + "…" : "代打中…";
       }
       if (tingActive && !state.options.some(o => o.kind === "hu")) {
         return state.drawn ? "自動跟打中 ・ 摸到" + tileName(state.drawn) + "…" : "自動跟打中…";
       }
       return state.drawn ? "你摸到" + tileName(state.drawn) + "，請選一張捨牌" : "輪到你出牌";
     }
-    return (autoPlay ? "🤖 代打中 ・ " : "") + "輪到 " + playerName(state.turn) + " 出牌";
+    return (autoPlay ? "代打中 ・ " : "") + "輪到 " + playerName(state.turn) + " 出牌";
   }
 
   function chooseAutoDiscard(hand, openMeldsCount) {
-    const dw = discardWaitsFor(hand, openMeldsCount);
+    const dw = tenpaiDiscards(hand, openMeldsCount);
     if (dw.size) {
       let bestTile = null;
       let bestScore = -1;
@@ -742,13 +742,13 @@
     let worstKeep = Infinity;
     for (const tile of counts.keys()) {
       let keep = (counts.get(tile) - 1) * 6;
-      const idx = tileIndex.get(tile);
-      if (idx < 27) {
+      const idx = tileIdx.get(tile);
+      if (idx !== undefined && idx < 27) {
         const suitStart = Math.floor(idx / 9) * 9;
         for (const d of [-2, -1, 1, 2]) {
           const n = idx + d;
           if (n >= suitStart && n < suitStart + 9) {
-            keep += (counts.get(tileUnits[n]) || 0) * (Math.abs(d) === 1 ? 3 : 1.5);
+            keep += (counts.get(allTiles[n]) || 0) * (Math.abs(d) === 1 ? 3 : 1.5);
           }
         }
         const col = idx % 9;
@@ -777,7 +777,7 @@
         rest.splice(idx, 1);
       }
       if (!valid) continue;
-      const dw = discardWaitsFor(rest, openMeldsCount + 1);
+      const dw = tenpaiDiscards(rest, openMeldsCount + 1);
       for (const [d, waits] of dw) {
         const total = waits.reduce((s, w) => s + unseenLeft(w, d), 0);
         if (total > bestWaits) { bestWaits = total; bestId = opt.id; }
@@ -916,7 +916,7 @@
     const statusRow = el("div", "game-status-row");
     const status = el("p", "game-turn", currentPrompt());
     status.setAttribute("aria-live", "polite");
-    if (state.reaction) {
+    if (state.reaction || (state.phase === "discard" && state.turnDeadline)) {
       const timer = el("span");
       timer.id = "claim-timer";
       status.append(timer);
@@ -942,7 +942,7 @@
     }
     if (state.phase === "discard" || state.phase === "respond") {
       if (autoPlay) {
-        actions.append(button("✕ 取消代打", "btn auto-btn active", () => {
+        actions.append(button("取消代打", "btn auto-btn active", () => {
           clearAuto();
           autoPlay = false;
           render();
@@ -967,7 +967,7 @@
             render();
           }));
         }
-        actions.append(button("🤖 代打", "btn auto-btn", () => {
+        actions.append(button("代打", "btn auto-btn", () => {
           clearAuto();
           pickingTing = false;
           autoPlay = true;
@@ -1195,9 +1195,20 @@
 
   function tick() {
     const timer = $("claim-timer");
-    if (timer && state?.reaction) {
+    if (!timer || !state) return;
+    if (state.reaction) {
       const seconds = Math.max(0, Math.ceil((state.reaction.deadline - Date.now()) / 1000));
       timer.textContent = " ・ " + seconds + " 秒";
+      timer.classList.toggle("urgent", seconds <= 5);
+    } else if (state.phase === "discard" && state.turnDeadline) {
+      const seconds = Math.max(0, Math.ceil((state.turnDeadline - Date.now()) / 1000));
+      timer.textContent = " ・ " + seconds + " 秒";
+      timer.classList.toggle("urgent", seconds <= 5);
+      if (seconds === 0 && state.turn === state.you && !busy && autoStep !== state.step) {
+        autoStep = state.step;
+        const choice = chooseAutoDiscard(state.hand, state.players[state.you].melds.length);
+        act("discard:" + choice);
+      }
     }
   }
 

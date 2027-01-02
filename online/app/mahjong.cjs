@@ -14,6 +14,7 @@ const count = (hand, tile) => hand.filter(candidate => candidate === tile).lengt
 const reserve = 16;
 const responseTime = 12_000;
 const huResponseTime = 25_000;
+const turnTime = 25_000;
 
 function shuffledWall() {
   const wall = [...tiles.flatMap(tile => [tile, tile, tile, tile]), ...flowers];
@@ -345,7 +346,19 @@ class Mahjong {
 
   advance(phase) {
     this.phase = phase;
+    this.turnDeadline = phase === "discard" ? Date.now() + turnTime : null;
     this.step++;
+  }
+
+  autoTimeout(now = Date.now()) {
+    if (this.phase !== "discard" || !this.turnDeadline || now < this.turnDeadline) return false;
+    const player = this.players[this.turn];
+    if (!player?.hand?.length) return false;
+    const fallback = this.drawn && player.hand.includes(this.drawn)
+      ? this.drawn : player.hand[player.hand.length - 1];
+    const suggested = botAction(this, this.turn, "normal");
+    const action = suggested && suggested.startsWith("discard:") ? suggested : "discard:" + fallback;
+    return this.act(this.turn, action, this.step);
   }
 
   take(seat, replacement = false) {
@@ -558,6 +571,7 @@ class Mahjong {
       ? [...this.players[result.winner].hand, ...(result.from === undefined ? [] : [result.tile])]
           .sort((a, b) => tileIndex.get(a) - tileIndex.get(b)) : null;
     return {phase, step, round, turn, dealer, nextDealer: this.nextDealerSeat(), dice: this.dice || null,
+      turnDeadline: this.turnDeadline || null,
       streak: this.streak || 0, roundWind: this.roundWind || 0,
       scores: this.scores || [2000, 2000, 2000, 2000], result, settlement: this.settlement || null,
       players, hand, drawn, reaction, winningHand,
